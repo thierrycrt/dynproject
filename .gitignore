@@ -1,8 +1,18 @@
-venv
+# Environnement Python
+venv/
 .venv/
 __pycache__/
-data/brut/
-previsions_S9.csv
+*.egg-info/
+.pytest_cache/
+
+# Données regénérables (silver) : py scripts/build_star.py
+data/processed/
+
+# Sorties d'analyse (gold / restitution)
+out/
+
+# Modélisation
 modele.joblib
 mlflow.db
 mlruns/
+previsions_*.csv

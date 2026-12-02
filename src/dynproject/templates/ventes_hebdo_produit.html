@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fiche produit — ventes et diffusions</title>
+<style>
+  :root { --diff:#2453c4; --apres:#7d9fe0; --hors:#cad7f1; --orange:#e8913f; --bande:#fdeedd;
+          --ref:#a8442a; --texte:#1f2430; --gris:#6b7280; --grille:#eceef2; --fond:#f4f5f7;
+          --vert:#1a7f4b; --rouge:#c0262d; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; background:var(--fond); font-family:"Inter","Segoe UI",system-ui,sans-serif; color:var(--texte); }
+  .page { max-width:1200px; margin:auto; display:flex; flex-direction:column; gap:16px; }
+  .carte { background:#fff; border-radius:10px; padding:20px 22px 14px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:17px; margin:0 0 4px; }
+  .sous-titre { color:var(--gris); font-size:13px; }
+  /* Indicateurs clés */
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; }
+  .kpi { background:#fff; border-radius:10px; padding:14px 16px; }
+  .kpi .lib { font-size:12.5px; color:var(--gris); }
+  .kpi .val { font-size:24px; font-weight:700; margin:4px 0 2px; }
+  .kpi .det { font-size:12px; color:var(--gris); }
+  .pos { color:var(--vert); } .neg { color:var(--rouge); }
+  /* Graphiques */
+  .entete { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; }
+  .legende { display:flex; gap:16px; font-size:13px; flex-wrap:wrap; }
+  .legende span { display:inline-flex; align-items:center; gap:6px; }
+  .carre { width:12px; height:12px; border-radius:2px; display:inline-block; }
+  .tirets { width:18px; border-top:2px dashed var(--ref); display:inline-block; }
+  .info { background:#f6f7f9; border-radius:8px; padding:10px 14px; margin:12px 0 6px; font-size:13.5px; min-height:40px; }
+  svg { width:100%; height:auto; display:block; }
+  .deux { display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 6fr); gap:16px; }
+  @media (max-width: 900px) { .deux { grid-template-columns:1fr; } }
+  .note { font-size:12px; color:var(--gris); margin-top:6px; }
+  /* Tableau des diffusions */
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:10px; }
+  th { text-align:left; font-weight:600; color:var(--gris); font-size:12px; border-bottom:1px solid var(--grille); padding:6px 6px; }
+  td { padding:7px 6px; border-bottom:1px solid var(--grille); vertical-align:top; }
+  td.num, th.num { text-align:right; white-space:nowrap; }
+  .badge { display:inline-block; font-size:11px; padding:1px 7px; border-radius:9px; margin:1px 2px 1px 0; }
+  .b-promo { background:#fdeedd; color:#b4541a; }
+  .b-rupt { background:#fde2e3; color:var(--rouge); }
+  .b-vit { background:#e8eefb; color:var(--diff); }
+  /* Points d'attention */
+  ul.attention { margin:8px 0 0; padding-left:20px; font-size:13.5px; line-height:1.55; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="carte">
+    <h1 id="titre"></h1>
+    <div class="sous-titre" id="identite"></div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="carte">
+    <div class="entete">
+      <div>
+        <h2>Ventes hebdomadaires et périodes de diffusion</h2>
+        <div class="sous-titre">Unités vendues par semaine · les bandes orange marquent les passages sur écran Pulse</div>
+      </div>
+      <div class="legende">
+        <span><i class="carre" style="background:var(--diff)"></i>Semaine diffusée</span>
+        <span><i class="carre" style="background:var(--apres)"></i><b id="leg-apres" style="font-weight:400"></b></span>
+        <span><i class="carre" style="background:var(--hors)"></i>Hors diffusion</span>
+        <span><i class="tirets"></i>Référence sans écran</span>
+      </div>
+    </div>
+    <div class="info" id="info-hebdo">Survolez une barre pour voir le détail de la semaine.</div>
+    <svg id="g-hebdo" viewBox="0 0 1150 420" role="img"></svg>
+  </div>
+
+  <div class="deux">
+    <div class="carte">
+      <h2>Ventes mensuelles</h2>
+      <div class="sous-titre">Unités vendues pendant les semaines diffusées et les autres semaines du mois</div>
+      <div class="legende" style="margin-top:8px">
+        <span><i class="carre" style="background:var(--hors)"></i>Semaines sans diffusion</span>
+        <span><i class="carre" style="background:var(--diff)"></i>Semaines diffusées</span>
+      </div>
+      <div class="info" id="info-mois">Survolez un mois pour voir le détail.</div>
+      <svg id="g-mois" viewBox="0 0 560 300" role="img"></svg>
+      <div class="note" id="note-mois"></div>
+    </div>
+
+    <div class="carte">
+      <h2>Diffusions de la période</h2>
+      <div class="sous-titre">Écart = ventes des semaines diffusées / référence sans écran − 1</div>
+      <table>
+        <thead><tr>
+          <th>Période</th><th>Emplacement · campagne</th>
+          <th class="num">Vendu</th><th class="num">Réf.</th><th class="num">Écart</th><th>Conditions</th>
+        </tr></thead>
+        <tbody id="t-diffusions"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="carte">
+    <h2>Points d'attention pour l'interprétation</h2>
+    <ul class="attention" id="attention"></ul>
+  </div>
+
+</div>
+
+<script>
+const D = __DONNEES__;
+const NS = "http://www.w3.org/2000/svg";
+const K = D.kpi, P = D.produit;
+
+// ---------- Outils ----------
+function el(parent, nom, attrs) {
+  const e = document.createElementNS(NS, nom);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent.appendChild(e);
+  return e;
+}
+const date = s => new Date(s + "T00:00:00");
+const fmtJour = s => date(s).toLocaleDateString("fr-FR", {day: "numeric", month: "short", year: "numeric"});
+const fmtCourt = s => date(s).toLocaleDateString("fr-FR", {day: "2-digit", month: "2-digit", year: "2-digit"});
+const nb = (v, dec = 0) => v === null || v === undefined ? "—"
+  : v.toLocaleString("fr-FR", {minimumFractionDigits: dec, maximumFractionDigits: dec});
+const euros = v => nb(v) + " €";
+const pct = v => v === null || v === undefined ? "—" : (v >= 0 ? "+" : "−") + Math.abs(v) + " %";
+const classe = v => v === null || v === undefined ? "" : v >= 0 ? "pos" : "neg";
+function etapeAxe(maxV) {
+  const e = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000].find(e => maxV / e <= 5) || 20000;
+  return {etape: e, max: Math.ceil(maxV / e) * e || 1};
+}
+
+// ---------- En-tête ----------
+const premiere = D.semaines[0].d, derniere = D.semaines[D.semaines.length - 1].d;
+document.getElementById("titre").textContent = `${D.code} · ${P.libelle}`;
+document.getElementById("identite").textContent =
+  `${P.categorie} · ${P.marque} · fournisseur ${P.fournisseur} · ${nb(P.prix_vente_ttc, 2)} € TTC · ` +
+  `${D.semaines.length} semaines, du ${fmtJour(premiere)} au ${fmtJour(derniere)}`;
+
+// ---------- Indicateurs clés ----------
+const kpis = [
+  {lib: "CA TTC", val: euros(K.ca_ttc), det: `dont ${euros(K.ca_pendant_diffusion)} en semaines diffusées`},
+  {lib: "Unités vendues", val: nb(K.qte_vendue), det: `${nb(K.qte_vendue / D.semaines.length, 1)} par semaine en moyenne`},
+  {lib: "Diffusions", val: nb(K.nb_diffusions), det: `${K.nb_semaines_diffusion} semaine${K.nb_semaines_diffusion > 1 ? "s" : ""} à l'écran`},
+  {lib: "Ventes hebdo : diffusion / hors", val: `${nb(K.qte_moy_sem_diffusion, 1)} / ${nb(K.qte_moy_sem_hors_diffusion, 1)}`,
+   det: `écart brut <span class="${classe(K["ecart_brut_%"])}">${pct(K["ecart_brut_%"])}</span>, non corrigé de la saison`},
+  {lib: "Écart vs référence sans écran", val: `<span class="${classe(K["ecart_reference_%"])}">${pct(K["ecart_reference_%"])}</span>`,
+   det: "corrigé de la saisonnalité (année précédente)" + (K.nb_semaines_diffusion_en_rupture
+        ? ` · hors ${K.nb_semaines_diffusion_en_rupture} semaine${K.nb_semaines_diffusion_en_rupture > 1 ? "s" : ""} diffusée${K.nb_semaines_diffusion_en_rupture > 1 ? "s" : ""} en rupture` : "")},
+  {lib: "Ruptures de stock", val: nb(K.nb_semaines_rupture),
+   det: K.nb_semaines_rupture ? `semaines · ${nb(K.ventes_perdues)} ventes perdues` : "aucune sur la période"},
+];
+document.getElementById("kpis").innerHTML = kpis.map(k =>
+  `<div class="kpi"><div class="lib">${k.lib}</div><div class="val">${k.val}</div><div class="det">${k.det}</div></div>`).join("");
+
+// ---------- Graphique hebdomadaire ----------
+(function graphiqueHebdo() {
+  const svg = document.getElementById("g-hebdo");
+  const W = 1150, H = 420, M = {haut: 64, droite: 8, bas: 34, gauche: 40};
+  const couleur = {diffusee: "var(--diff)", apres: "var(--apres)", hors: "var(--hors)"};
+  const libStatut = {diffusee: "semaine diffusée", apres: `${D.nb_apres} semaines après diffusion`, hors: "hors diffusion"};
+  document.getElementById("leg-apres").textContent = `${D.nb_apres} semaines après`;
+
+  const n = D.semaines.length;
+  const pw = W - M.gauche - M.droite, ph = H - M.haut - M.bas;
+  const pas = pw / n, largeur = pas * 0.84;
+  const xi = i => M.gauche + i * pas;
+  const ax = etapeAxe(Math.max(...D.semaines.map(s => Math.max(s.q, s.ref ?? 0))));
+  const y = v => M.haut + ph * (1 - v / ax.max);
+  const index = Object.fromEntries(D.semaines.map((s, i) => [s.d, i]));
+
+  for (let v = 0; v <= ax.max; v += ax.etape) {
+    el(svg, "line", {x1: M.gauche, x2: W - M.droite, y1: y(v), y2: y(v), stroke: "var(--grille)"});
+    el(svg, "text", {x: M.gauche - 8, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--gris)"}).textContent = v;
+  }
+
+  // Bandes de diffusion ; étiquettes sur 2 étages si deux diffusions sont proches
+  const finEtage = [-Infinity, -Infinity];
+  for (const b of D.bandes) {
+    const x0 = xi(index[b.debut]) - pas * 0.04, x1 = xi(index[b.fin]) + pas * 0.88;
+    el(svg, "rect", {x: x0, y: M.haut - 40, width: x1 - x0, height: ph + 40, fill: "var(--bande)",
+                     stroke: "var(--orange)", "stroke-opacity": .55});
+    if (b.pct !== null) {
+      const texte = pct(b.pct), cx = (x0 + x1) / 2, lw = texte.length * 7 + 14;
+      const etage = cx - lw / 2 > finEtage[0] + 4 ? 0 : 1;
+      finEtage[etage] = cx + lw / 2;
+      const yh = M.haut - 34 + etage * 22;
+      el(svg, "rect", {x: cx - lw / 2, y: yh, width: lw, height: 19, rx: 9.5, fill: "#fff", stroke: "var(--orange)"});
+      el(svg, "text", {x: cx, y: yh + 13.5, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700,
+                       fill: "#b4541a"}).textContent = texte;
+    }
+  }
+
+  const info = document.getElementById("info-hebdo");
+  let selection = null, moisPrecedent = null;
+  D.semaines.forEach((s, i) => {
+    const x = xi(i);
+    const barre = el(svg, "rect", {x, y: y(s.q), width: largeur, height: Math.max(0, y(0) - y(s.q)),
+                                   fill: couleur[s.statut], rx: 1.5});
+    if (s.ref !== null)
+      el(svg, "line", {x1: x - 1, x2: x + largeur + 1, y1: y(s.ref), y2: y(s.ref), stroke: "var(--ref)",
+                       "stroke-width": 2, "stroke-dasharray": "3 3", "pointer-events": "none"});
+    const zone = el(svg, "rect", {x: x - (pas - largeur) / 2, y: M.haut, width: pas, height: ph, fill: "transparent"});
+    zone.addEventListener("mouseenter", () => {
+      if (selection) selection.removeAttribute("stroke");
+      barre.setAttribute("stroke", "#1f2430"); barre.setAttribute("stroke-width", 1.6);
+      selection = barre;
+      let t = `<b>Semaine du ${fmtJour(s.d)}</b> · ${s.q} unité${s.q > 1 ? "s" : ""} vendue${s.q > 1 ? "s" : ""} · ${nb(s.ca)} € TTC · ${libStatut[s.statut]}`;
+      if (s.ref !== null) {
+        const e = s.ref > 0 ? Math.round((s.q / s.ref - 1) * 100) : null;
+        t += ` · référence sans écran ≈ ${nb(s.ref, 1)}` + (e !== null ? ` (${pct(e)})` : "");
+      }
+      if (s.promo) t += " · <span style='color:#b4541a'>promo</span>";
+      if (s.rupture) t += ` · <span style='color:var(--rouge)'>rupture de stock, ${s.perdues} ventes perdues</span>`;
+      info.innerHTML = t;
+    });
+    const mois = date(s.d).getMonth();
+    if (mois !== moisPrecedent) {
+      el(svg, "text", {x: x + largeur / 2, y: H - 10, "text-anchor": "middle", "font-size": 11.5, fill: "var(--gris)"})
+        .textContent = date(s.d).toLocaleDateString("fr-FR", {month: "short"});
+      moisPrecedent = mois;
+    }
+  });
+  el(svg, "line", {x1: M.gauche, x2: W - M.droite, y1: y(0), y2: y(0), stroke: "#c9ccd3"});
+})();
+
+// ---------- Graphique mensuel ----------
+(function graphiqueMois() {
+  const svg = document.getElementById("g-mois");
+  const W = 560, H = 300, M = {haut: 10, droite: 6, bas: 30, gauche: 44};
+  const n = D.mois.length;
+  const pw = W - M.gauche - M.droite, ph = H - M.haut - M.bas;
+  const pas = pw / n, largeur = pas * 0.72;
+  const ax = etapeAxe(Math.max(...D.mois.map(m => m.total)));
+  const y = v => M.haut + ph * (1 - v / ax.max);
+
+  for (let v = 0; v <= ax.max; v += ax.etape) {
+    el(svg, "line", {x1: M.gauche, x2: W - M.droite, y1: y(v), y2: y(v), stroke: "var(--grille)"});
+    el(svg, "text", {x: M.gauche - 8, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--gris)"}).textContent = nb(v);
+  }
+  const info = document.getElementById("info-mois");
+  let selection = null;
+  D.mois.forEach((m, i) => {
+    const x = M.gauche + i * pas + (pas - largeur) / 2;
+    const opacite = m.partiel ? 0.5 : 1;
+    const bas = el(svg, "rect", {x, y: y(m.sans), width: largeur, height: y(0) - y(m.sans),
+                                 fill: "var(--hors)", "fill-opacity": opacite, rx: 1.5});
+    if (m.avec > 0)
+      el(svg, "rect", {x, y: y(m.total), width: largeur, height: y(m.sans) - y(m.total),
+                       fill: "var(--diff)", "fill-opacity": opacite, rx: 1.5});
+    const nomMois = date(m.mois + "-01").toLocaleDateString("fr-FR", {month: "short"});
+    el(svg, "text", {x: x + largeur / 2, y: H - 12, "text-anchor": "middle", "font-size": 11, fill: "var(--gris)"})
+      .textContent = nomMois + (m.partiel ? "*" : "");
+    const zone = el(svg, "rect", {x: M.gauche + i * pas, y: M.haut, width: pas, height: ph, fill: "transparent"});
+    zone.addEventListener("mouseenter", () => {
+      if (selection) selection.setAttribute("stroke-opacity", 0);
+      selection = el(svg, "rect", {x: x - 1, y: y(m.total) - 1, width: largeur + 2, height: y(0) - y(m.total) + 2,
+                                   fill: "none", stroke: "#1f2430", "stroke-width": 1.5, rx: 2, "pointer-events": "none"});
+      const libMois = date(m.mois + "-01").toLocaleDateString("fr-FR", {month: "long", year: "numeric"});
+      let t = `<b>${libMois.charAt(0).toUpperCase() + libMois.slice(1)}</b>${m.partiel ? " (mois incomplet)" : ""} · ` +
+              `${nb(m.total)} unités · ${euros(m.ca)} TTC · ${m.nb_sem} semaine${m.nb_sem > 1 ? "s" : ""}`;
+      t += m.nb_sem_diff
+        ? `<br>dont ${nb(m.avec)} unités sur ${m.nb_sem_diff} semaine${m.nb_sem_diff > 1 ? "s" : ""} diffusée${m.nb_sem_diff > 1 ? "s" : ""} ` +
+          `(${nb(m.avec / m.nb_sem_diff, 1)} / sem.) et ${nb(m.sans)} sur les autres ` +
+          `(${nb(m.nb_sem - m.nb_sem_diff ? m.sans / (m.nb_sem - m.nb_sem_diff) : 0, 1)} / sem.)`
+        : "<br>aucune semaine diffusée";
+      info.innerHTML = t;
+    });
+  });
+  el(svg, "line", {x1: M.gauche, x2: W - M.droite, y1: y(0), y2: y(0), stroke: "#c9ccd3"});
+  if (D.mois.some(m => m.partiel))
+    document.getElementById("note-mois").textContent =
+      "* mois incomplet : la période de 52 semaines commence ou se termine en cours de mois.";
+})();
+
+// ---------- Tableau des diffusions ----------
+(function tableau() {
+  const corps = document.getElementById("t-diffusions");
+  if (!D.diffusions.length) {
+    corps.innerHTML = `<tr><td colspan="6" style="color:var(--gris)">Aucune diffusion sur la période.</td></tr>`;
+    return;
+  }
+  corps.innerHTML = D.diffusions.map(d => {
+    const badges = [
+      d.vitrine ? `<span class="badge b-vit">vitrine</span>` : "",
+      d.promo ? `<span class="badge b-promo">promo</span>` : "",
+      d.rupture ? `<span class="badge b-rupt">rupture</span>` : "",
+    ].join("");
+    return `<tr>
+      <td>${fmtCourt(d.debut)} → ${fmtCourt(d.fin)}<br><span class="sous-titre">${d.nb_sem} sem.</span></td>
+      <td>${d.emplacement}<br><span class="sous-titre">${d.campagne}</span></td>
+      <td class="num">${nb(d.vendu)}</td>
+      <td class="num">${nb(d.ref, 1)}</td>
+      <td class="num ${classe(d.ecart)}"><b>${pct(d.ecart)}</b></td>
+      <td>${badges || "—"}</td>
+    </tr>`;
+  }).join("");
+})();
+
+// ---------- Points d'attention (générés à partir des données) ----------
+(function attention() {
+  const points = [];
+  if (K.nb_diffusions === 0) points.push("Aucune diffusion sur la période : impossible d'en mesurer l'effet.");
+  if (K.promo_pendant_toutes_diffusions && K.nb_semaines_diffusion)
+    points.push("<b>Promo :</b> toutes les semaines diffusées sont aussi en promo. Les écarts mesurés " +
+                "cumulent l'effet de l'écran et celui de la promo, qu'on ne peut pas séparer avec ces données.");
+  const parSemaine = {};
+  D.diffusions.forEach(d => (parSemaine[d.debut] = (parSemaine[d.debut] || 0) + 1));
+  if (Object.values(parSemaine).some(c => c > 1))
+    points.push("<b>Diffusions simultanées :</b> le produit passe en même temps en tête de gondole et en vitrine. " +
+                "L'effet propre de chaque emplacement ne peut pas être isolé : le tableau affiche le même écart pour les deux.");
+  if (K.nb_semaines_diffusion_en_rupture)
+    points.push(`<b>Diffusion pendant une rupture :</b> ${K.nb_semaines_diffusion_en_rupture} semaine` +
+                `${K.nb_semaines_diffusion_en_rupture > 1 ? "s" : ""} à l'écran alors que le produit était en rupture. ` +
+                "Le passage à l'écran ne pouvait rien vendre : ces semaines sont exclues de l'écart à la référence. " +
+                "Côté métier, c'est une diffusion perdue : vérifier le stock avant de programmer l'écran.");
+  if (K.nb_semaines_rupture)
+    points.push(`<b>Ruptures :</b> ${K.nb_semaines_rupture} semaine${K.nb_semaines_rupture > 1 ? "s" : ""} en rupture ` +
+                `(${nb(K.ventes_perdues)} ventes perdues). Les ventes de ces semaines sous-estiment la demande réelle.`);
+  points.push(`<b>Écart brut vs écart corrigé :</b> l'écart brut (${pct(K["ecart_brut_%"])}) compare aux semaines ` +
+              `hors diffusion de toute l'année, saisons mélangées. L'écart à la référence sans écran ` +
+              `(${pct(K["ecart_reference_%"])}) compare à la même période de l'année précédente, recalée au niveau actuel.`);
+  document.getElementById("attention").innerHTML = points.map(p => `<li>${p}</li>`).join("");
+})();
+</script>
+</body>
+</html>
