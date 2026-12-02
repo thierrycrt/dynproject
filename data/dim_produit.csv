@@ -1,0 +1,101 @@
+code_produit;libelle;categorie;marque;code_fournisseur;delai_standard_sem;conditionnement;prix_achat_ht;prix_vente_ttc
+PARA0001;Crème hydratante;Soins visage;Klorane;FRN05;2;24;17,37;36,74
+PARA0002;Sérum anti-âge;Soins visage;Ducray;FRN02;3;24;17,1;28,67
+PARA0003;Eau micellaire;Soins visage;Mustela;FRN08;3;6;14,7;27,43
+PARA0004;Gel nettoyant;Soins visage;Nuxe;FRN04;2;24;18,47;37,95
+PARA0005;Crème de nuit;Soins visage;Puressentiel;FRN06;1;24;17,46;32,83
+PARA0006;Masque purifiant;Soins visage;Vichy;FRN07;3;6;16,77;30,11
+PARA0007;Contour des yeux;Soins visage;Klorane;FRN02;2;24;4,16;7,22
+PARA0008;Crème matifiante;Soins visage;La Roche-Posay;FRN08;1;6;15,86;33,3
+PARA0009;Lait démaquillant;Soins visage;Klorane;FRN07;1;12;15,49;26,64
+PARA0010;Exfoliant doux;Soins visage;Nuxe;FRN02;3;6;15,96;29,93
+PARA0011;Spray SPF50;Solaire;Klorane;FRN05;2;12;15,2;29,47
+PARA0012;Crème SPF50+ visage;Solaire;Puressentiel;FRN03;1;12;12,96;20,98
+PARA0013;Lait solaire enfant;Solaire;Avène;FRN04;1;12;18,99;31,05
+PARA0014;Après-soleil;Solaire;Arkopharma;FRN03;3;6;12,92;25,82
+PARA0015;Stick lèvres SPF30;Solaire;La Roche-Posay;FRN08;1;12;1,97;4,01
+PARA0016;Fluide invisible SPF50;Solaire;Elmex;FRN06;3;12;4,62;8,63
+PARA0017;Huile sèche SPF30;Solaire;Biocodex;FRN04;1;24;8,92;14,9
+PARA0018;Brume solaire SPF50;Solaire;Puressentiel;FRN06;3;6;6,95;14,37
+PARA0019;Dentifrice gencives;Hygiène bucco-dentaire;Elmex;FRN07;3;12;3,48;6,52
+PARA0020;Bain de bouche;Hygiène bucco-dentaire;Elmex;FRN03;3;12;5,12;10,52
+PARA0021;Brosse à dents souple;Hygiène bucco-dentaire;La Roche-Posay;FRN02;2;12;13,47;22,23
+PARA0022;Fil dentaire;Hygiène bucco-dentaire;Klorane;FRN03;1;24;8,26;13,73
+PARA0023;Dentifrice blancheur;Hygiène bucco-dentaire;Elmex;FRN04;2;12;13,41;26,21
+PARA0024;Brossettes interdentaires;Hygiène bucco-dentaire;La Roche-Posay;FRN02;1;12;17,55;33,2
+PARA0025;Dentifrice enfant;Hygiène bucco-dentaire;Puressentiel;FRN03;1;6;11,21;20,17
+PARA0026;Spray nasal eau de mer;Rhume & hiver;Avène;FRN06;3;24;18,44;31,06
+PARA0027;Pastilles gorge miel;Rhume & hiver;Uriage;FRN05;2;24;7,27;14,8
+PARA0028;Baume pectoral;Rhume & hiver;Uriage;FRN04;1;24;6,22;12,02
+PARA0029;Mouchoirs aloe vera;Rhume & hiver;Uriage;FRN08;3;24;8,0;14,2
+PARA0030;Inhalation eucalyptus;Rhume & hiver;Arkopharma;FRN01;1;24;4,87;9,06
+PARA0031;Sirop toux sèche (dispositif);Rhume & hiver;Uriage;FRN03;3;12;19,76;37,77
+PARA0032;Stick lèvres réparateur;Rhume & hiver;Thuasne;FRN08;1;6;9,16;18,76
+PARA0033;Crème mains froid;Rhume & hiver;La Roche-Posay;FRN06;3;24;4,02;6,8
+PARA0034;Vitamine C 1000;Compléments alimentaires;Nuxe;FRN04;1;6;5,53;11,43
+PARA0035;Magnésium B6;Compléments alimentaires;Bioderma;FRN03;1;12;1,79;3,01
+PARA0036;Vitamine D3;Compléments alimentaires;Puressentiel;FRN01;2;24;15,73;27,05
+PARA0037;Probiotiques;Compléments alimentaires;Mustela;FRN02;1;12;4,19;9,04
+PARA0038;Oméga 3;Compléments alimentaires;Vichy;FRN05;3;12;15,09;26,74
+PARA0039;Fer + Vit C;Compléments alimentaires;Mercurochrome;FRN02;1;12;14,5;24,42
+PARA0040;Gelée royale;Compléments alimentaires;Ducray;FRN06;3;6;20,63;38,79
+PARA0041;Multivitamines;Compléments alimentaires;Nuxe;FRN08;3;24;18,5;32,18
+PARA0042;Mélatonine sommeil;Compléments alimentaires;Nuxe;FRN08;2;24;13,86;25,29
+PARA0043;Zinc + Sélénium;Compléments alimentaires;Arkopharma;FRN08;1;6;10,8;18,81
+PARA0044;Spiruline;Compléments alimentaires;Elmex;FRN08;2;6;2,86;4,83
+PARA0045;Collagène;Compléments alimentaires;Juvamine;FRN05;1;6;20,38;36,09
+PARA0046;Draineur ananas;Minceur;Uriage;FRN07;1;12;2,64;4,31
+PARA0047;Thé vert capsules;Minceur;Biocodex;FRN04;2;6;8,02;17,04
+PARA0048;Crème anti-cellulite;Minceur;Uriage;FRN01;1;12;6,35;12,34
+PARA0049;Brûleur thermo;Minceur;Thuasne;FRN06;1;6;12,24;25,7
+PARA0050;Coupe-faim konjac;Minceur;Puressentiel;FRN06;3;12;18,79;41,11
+PARA0051;Gel jambes légères;Minceur;Ducray;FRN07;1;12;17,47;33,57
+PARA0052;Liniment oléo-calcaire;Bébé;Klorane;FRN02;2;12;9,39;16,53
+PARA0053;Crème change;Bébé;Vichy;FRN02;2;24;6,27;11,41
+PARA0054;Eau nettoyante bébé;Bébé;Puressentiel;FRN04;3;12;7,59;16,32
+PARA0055;Lait corps bébé;Bébé;Elmex;FRN01;2;6;18,9;39,36
+PARA0056;Gel lavant bébé;Bébé;Avène;FRN06;1;6;16,57;33,42
+PARA0057;Sérum physiologique 40u;Bébé;Juvamine;FRN02;1;24;16,38;35,41
+PARA0058;Lingettes bébé;Bébé;Elmex;FRN06;3;12;13,67;28,39
+PARA0059;Crème croûtes de lait;Bébé;Arkopharma;FRN04;2;12;3,45;5,87
+PARA0060;Shampooing antipelliculaire;Capillaire;Ducray;FRN02;3;24;12,21;25,39
+PARA0061;Shampooing doux;Capillaire;Puressentiel;FRN08;1;24;3,95;6,53
+PARA0062;Lotion antichute;Capillaire;Ducray;FRN07;2;12;15,26;32,64
+PARA0063;Après-shampooing;Capillaire;Vichy;FRN06;1;12;7,95;13,42
+PARA0064;Compléments cheveux;Capillaire;Bioderma;FRN02;2;12;16,46;35,58
+PARA0065;Shampooing anti-poux;Capillaire;Avène;FRN08;3;12;21,73;47,17
+PARA0066;Masque réparateur;Capillaire;Elmex;FRN06;2;24;4,0;8,05
+PARA0067;Gel douche surgras;Corps & hygiène;Biocodex;FRN06;2;24;7,55;14,08
+PARA0068;Déodorant 48h;Corps & hygiène;Mustela;FRN01;3;6;3,77;8,02
+PARA0069;Crème mains;Corps & hygiène;Avène;FRN07;2;6;21,98;43,74
+PARA0070;Lait corps nourrissant;Corps & hygiène;Elmex;FRN03;1;12;6,44;13,31
+PARA0071;Baume lèvres;Corps & hygiène;Avène;FRN08;1;6;2,24;3,65
+PARA0072;Savon dermatologique;Corps & hygiène;Uriage;FRN07;1;24;18,91;39,34
+PARA0073;Crème pieds;Corps & hygiène;Elmex;FRN01;1;24;18,68;32,15
+PARA0074;Huile lavante;Corps & hygiène;Mercurochrome;FRN05;3;24;4,68;8,03
+PARA0075;Déodorant sans sels d'alu;Corps & hygiène;Arkopharma;FRN04;1;24;14,04;27,66
+PARA0076;Pansements assortis;Premiers soins;Vichy;FRN05;1;24;5,05;8,64
+PARA0077;Désinfectant spray;Premiers soins;Mercurochrome;FRN04;2;12;14,55;24,55
+PARA0078;Compresses stériles;Premiers soins;Nuxe;FRN06;2;12;15,85;34,31
+PARA0079;Sparadrap;Premiers soins;Bioderma;FRN05;1;12;11,22;18,85
+PARA0080;Gel arnica;Premiers soins;Mustela;FRN08;2;12;14,03;25,91
+PARA0081;Crème cicatrisante;Premiers soins;Thuasne;FRN01;1;12;8,0;14,81
+PARA0082;Thermomètre digital;Premiers soins;Juvamine;FRN02;3;24;13,1;26,05
+PARA0083;Coussinets ampoules;Premiers soins;Uriage;FRN07;2;24;12,76;25,21
+PARA0084;Spray anti-moustique;Anti-moustiques;Bioderma;FRN02;3;6;19,67;37,42
+PARA0085;Roll-on après piqûre;Anti-moustiques;Mustela;FRN07;2;6;18,67;31,17
+PARA0086;Bracelet répulsif;Anti-moustiques;Juvamine;FRN08;2;6;7,25;12,35
+PARA0087;Spray zones tropicales;Anti-moustiques;Ducray;FRN06;3;6;18,46;33,66
+PARA0088;Collyre lavage oculaire;Allergies;Arkopharma;FRN07;3;24;8,98;19,73
+PARA0089;Spray nasal allergies (DM);Allergies;Puressentiel;FRN07;2;12;15,96;31,67
+PARA0090;Lingettes yeux;Allergies;Ducray;FRN02;1;24;4,86;10,21
+PARA0091;Baume apaisant;Allergies;Klorane;FRN07;1;24;21,8;40,74
+PARA0092;Chevillère;Orthopédie;Elmex;FRN08;2;6;10,39;17,56
+PARA0093;Genouillère;Orthopédie;Uriage;FRN01;1;6;6,27;11,88
+PARA0094;Bas de contention;Orthopédie;Mercurochrome;FRN07;3;24;6,5;12,89
+PARA0095;Semelles gel;Orthopédie;Ducray;FRN03;2;12;2,69;5,17
+PARA0096;Poignet attelle;Orthopédie;Ducray;FRN01;3;24;17,26;32,84
+PARA0097;Ceinture lombaire;Orthopédie;Juvamine;FRN08;2;24;8,48;16,27
+PARA0098;Coudière;Orthopédie;Mustela;FRN05;1;24;14,43;26,02
+PARA0099;Bouillotte sèche;Orthopédie;Mustela;FRN02;1;24;10,69;20,94
+PARA0100;Orthèse pouce;Orthopédie;Ducray;FRN06;3;24;14,49;28,58
