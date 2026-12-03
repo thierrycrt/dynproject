@@ -1,17 +1,15 @@
 # app/ — interface (à construire)
 
-Emplacement prévu pour l'interface Streamlit du cahier des charges (`docs/specs_ihm.md`).
-
-Principe : l'interface **ne calcule rien elle-même**. Elle appelle les fonctions du moteur :
+L'interface ne calcule rien : elle appelle les fonctions du moteur, exactement comme les scripts.
 
 ```python
 from dynproject.chargement import charger_etoile
-from dynproject import indicateurs
+from dynproject.produit import fiche_produit
+from dynproject.emplacement import fiche_emplacement
+from dynproject.parc import performance_parc
 
 etoile = charger_etoile()
-serie, bandes = indicateurs.serie_hebdo_produit(etoile, "PARA0013", nb=52)
-detail, texte, codes = indicateurs.ventes_par_periode(etoile, "mois", 12)
+fiche_produit(etoile, "PARA0013")      # dict : kpi, serie, bandes, diffusions, mois
+fiche_emplacement(etoile, "TG10")      # dict : kpi, par_produit, semaines, diffusions
+performance_parc(etoile, 52)           # dict : kpi, par_emplacement, mensuel
 ```
-
-À ajouter le moment venu : `streamlit` et `plotly` dans `requirements.txt`, puis `app/streamlit_app.py`
-(lancement : `streamlit run app/streamlit_app.py`).
