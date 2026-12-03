@@ -141,7 +141,11 @@ document.getElementById("identite").textContent =
 const kpis = [
   {lib: "CA TTC", val: euros(K.ca_ttc), det: `dont ${euros(K.ca_pendant_diffusion)} en semaines diffusées`},
   {lib: "Unités vendues", val: nb(K.qte_vendue), det: `${nb(K.qte_vendue / D.semaines.length, 1)} par semaine en moyenne`},
-  {lib: "Diffusions", val: nb(K.nb_diffusions), det: `${K.nb_semaines_diffusion} semaine${K.nb_semaines_diffusion > 1 ? "s" : ""} à l'écran`},
+  // Diffusions = lignes de fait_diffusions ; semaines = semaines DIFFÉRENTES à l'écran
+  // (TG et vitrine la même semaine = 1 seule semaine, car les ventes n'ont qu'une ligne par semaine)
+  {lib: "Diffusions", val: nb(K.nb_diffusions),
+   det: `${K.nb_diffusions_tg} en tête de gondole` + (K.nb_diffusions_vitrine ? ` + ${K.nb_diffusions_vitrine} en vitrine` : "") +
+        ` · ${K.nb_semaines_diffusion} semaine${K.nb_semaines_diffusion > 1 ? "s" : ""} différente${K.nb_semaines_diffusion > 1 ? "s" : ""} à l'écran`},
   {lib: "Ventes hebdo : diffusion / hors", val: `${nb(K.qte_moy_sem_diffusion, 1)} / ${nb(K.qte_moy_sem_hors_diffusion, 1)}`,
    det: `écart brut <span class="${classe(K["ecart_brut_%"])}">${pct(K["ecart_brut_%"])}</span>, non corrigé de la saison`},
   {lib: "Écart vs référence sans écran", val: `<span class="${classe(K["ecart_reference_%"])}">${pct(K["ecart_reference_%"])}</span>`,

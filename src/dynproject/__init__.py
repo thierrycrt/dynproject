@@ -1,11 +1,15 @@
-"""Dynamics : analyse des ventes de parapharmacie et des diffusions en magasin.
+"""Dynamics : ventes de parapharmacie, stocks et effet des diffusions sur écrans en magasin.
 
-Modules :
-  config           chemins et règles métier
-  etl              construction du schéma en étoile à partir des données brutes
-  chargement       lecture des tables du schéma en étoile
-  transformations  préparation des données (diffusions par semaine, périodes...)
-  indicateurs      calculs métier (ventes avec / sans diffusion, référence sans écran)
-  graphiques       restitution (graphiques matplotlib, page HTML interactive)
+Les modules, du plus bas niveau au plus haut (chacun n'utilise que ceux du dessus) :
+
+  config       chemins, format des fichiers, règles métier
+  chargement   lecture / écriture des tables, objet Etoile (les tables en mémoire)
+  etl          brut (data/raw) -> schéma en étoile (data/processed) + contrôles d'intégrité
+  diffusions   mise au grain « 1 ligne = 1 semaine diffusée », blocs, statut des semaines
+  reference    le contrefactuel : ventes estimées sans écran
+  produit      indicateurs d'un produit          -> page fiche produit
+  emplacement  indicateurs d'une TG / la vitrine -> page fiche emplacement
+  parc         indicateurs de tout le parc       -> page ventes_TGs
+  pages        transforme les résultats en pages HTML (aucun calcul)
 """
-__version__ = "0.1.0"
+__version__ = "2.0.0"

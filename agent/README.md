@@ -1,15 +1,10 @@
 # agent/ — agent IA (à construire)
 
-Emplacement prévu pour l'agent IA générative du projet.
+Les « outils » de l'agent seront les fonctions du moteur : l'agent choisit l'outil et rédige la réponse,
+mais les chiffres viennent des mêmes calculs que les pages.
 
-Principe : les **outils** de l'agent sont les fonctions du moteur `src/dynproject`.
-L'agent choisit quel outil appeler et formule la réponse, mais les chiffres viennent
-toujours des mêmes calculs que les graphiques et l'interface. Exemples d'outils :
-
-| Outil de l'agent | Fonction appelée |
+| Question | Fonction |
 |---|---|
-| « Quel effet ont eu les diffusions sur le produit X ? » | `indicateurs.serie_hebdo_produit` |
-| « Quels produits diffusés vendent le plus ? » | `indicateurs.synthese_diffusion_par_produit` |
-| « Ventes mensuelles avec / sans diffusion » | `indicateurs.ventes_par_periode` |
-
-Le choix de la bibliothèque (SDK d'un fournisseur de LLM, framework d'agents...) se fera à cette étape.
+| « Quel effet ont eu les diffusions du produit X ? » | `produit.fiche_produit` |
+| « Quelle TG est la moins occupée ? » | `emplacement.fiche_emplacement` |
+| « Quels écrans rapportent le plus ? » | `parc.performance_parc` |

@@ -1,75 +1,77 @@
-# Dynamics — ventes de parapharmacie et diffusions en magasin
+# Dynamics — ventes de parapharmacie et diffusions sur écrans en magasin
 
-Projet d'étude Data Analyse et IA : historique de ventes et de stocks de 100 produits de
-parapharmacie sur 5 ans (nov. 2021 → nov. 2026), et mesure de l'effet des diffusions sur
-écran (têtes de gondole, vitrine).
+Projet d'étude Data Analyse et IA : 5 ans (nov. 2021 → nov. 2026) de ventes et de stocks de
+**200 produits** de parapharmacie, et mesure de l'effet des diffusions sur écrans Pulse
+(**8 têtes de gondole + 1 vitrine**). Les données sont **simulées** (voir `simulation/`).
 
 ## Installation
 
-```powershell
-py -m venv .venv
-.venv\Scripts\activate
+```bash
+python3 -m venv .venv
+source .venv/bin/activate          # Windows : .venv\Scripts\activate
 pip install -r requirements.txt
-pip install -e .          # rend le paquet `dynproject` importable partout (scripts, app, agent)
+pip install -e .                   # rend le paquet dynproject importable partout
 ```
 
-## Utilisation
+## Utilisation (dans l'ordre)
 
-```powershell
-py scripts/build_star.py                                   # 1. brut -> schéma en étoile (+ contrôles)
-py scripts/analyse_diffusion.py                            # 2. synthèse avec / sans diffusion, 52 semaines
-py scripts/ventes_periode.py --affichage mois              # 3. ventes mensuelles, barres empilées
-py scripts/ventes_periode.py --affichage semaine --produits PARA0013 PARA0081
-py scripts/ventes_produit.py --produit PARA0013 --ouvrir   # 4. fiche produit HTML interactive
-py scripts/ventes_produit.py --produits PARA0013 PARA0024 PARA0081 PARA0085   #    une fiche par produit
-pytest                                                     # tests
+```bash
+python scripts/build_star.py                              # 1. brut -> schéma en étoile + 12 contrôles
+python scripts/ventes_produit.py --produit PARA0013 --ouvrir   # 2. fiche d'un produit
+python scripts/fiche_emplacement.py --emplacement TG10 --ouvrir # 3. fiche d'une tête de gondole
+python scripts/ventes_tgs.py --ouvrir                     # 4. tout le parc d'écrans sur une page
+pytest                                                    # tests
 ```
 
-Chaque script affiche son aide avec `-h`. Les résultats sont écrits dans `out/`.
+Chaque script affiche son aide avec `-h`. Les pages HTML sont écrites dans `out/`.
+Pour regénérer les données brutes v2 : `python simulation/generer_donnees_v2.py` (résultat identique à chaque fois).
 
 ## Organisation
 
 ```
-data/raw/            bronze : données brutes, jamais modifiées
-data/processed/      silver : schéma en étoile (regénérable, non versionné)
-out/                 gold   : CSV d'analyse et graphiques (regénérables, non versionnés)
-src/dynproject/      le moteur : aucune sortie écran, que des fonctions réutilisables
-  config.py            chemins et règles métier (ex. 4 semaines « après diffusion »)
-  etl.py               construction et contrôles du schéma en étoile
-  chargement.py        lecture / écriture des tables
-  transformations.py   mise au même grain, marquage des semaines diffusées, périodes
-  indicateurs.py       calculs métier : avec / sans diffusion, référence sans écran
-  graphiques.py        graphiques PNG et page HTML interactive
-  templates/           modèle de la page HTML
-scripts/             points d'entrée en ligne de commande (argparse + appels au moteur)
-tests/               tests automatiques (pytest)
-app/                 interface Streamlit (à venir)
-agent/               agent IA (à venir)
-docs/                cahier des charges, notes
+data/raw/v1_original/   données d'origine (100 produits, 13 TG), conservées
+data/raw/               données v2 utilisées (bronze, jamais modifiées à la main)
+data/processed/         schéma en étoile (silver, regénérable, non versionné)
+out/                    pages HTML (regénérables, non versionnées)
+simulation/             fabrication des données v2 à partir de la v1
+src/dynproject/         le moteur (aucun affichage, que des fonctions)
+  config.py               chemins, format des fichiers, règles métier
+  chargement.py           lecture des tables, objet Etoile
+  etl.py                  brut -> étoile + contrôles d'intégrité
+  diffusions.py           mise au grain « 1 ligne = 1 semaine diffusée »
+  reference.py            le contrefactuel : ventes estimées sans écran
+  produit.py              indicateurs d'un produit
+  emplacement.py          indicateurs d'une TG (réutilise produit.py)
+  parc.py                 indicateurs du parc (réutilise emplacement.py)
+  pages.py                résultats -> pages HTML (aucun calcul)
+  templates/              mise en page + JavaScript des 3 pages
+scripts/                points d'entrée en ligne de commande
+tests/                  tests automatiques
+docs/                   cahier des charges de l'interface
+app/  agent/            emplacements préparés pour l'interface et l'agent IA
 ```
 
-Règle du projet : **un calcul métier n'existe qu'à un seul endroit** (`src/dynproject`).
-Les scripts, l'interface et l'agent appellent les mêmes fonctions, donc donnent les mêmes chiffres.
+Règle du projet : **un calcul n'existe qu'à un seul endroit**. Les trois pages s'appuient les unes
+sur les autres (parc → emplacement → produit) et donnent donc les mêmes chiffres ; des tests le vérifient.
 
 ## Modèle de données
 
 | Table | Grain (1 ligne =) |
 |---|---|
-| `dim_produit` | 1 produit (100) |
+| `dim_produit` | 1 produit (200) |
 | `dim_fournisseur` | 1 fournisseur (8) |
 | `dim_temps` | 1 semaine (261) |
-| `dim_emplacement` | 1 emplacement : 13 têtes de gondole + 1 vitrine |
-| `fait_ventes_stock` | 1 produit x 1 semaine (26 100) |
+| `dim_emplacement` | 1 emplacement : 8 têtes de gondole + 1 vitrine |
+| `fait_ventes_stock` | 1 produit x 1 semaine (52 200) |
 | `fait_commandes` | 1 commande fournisseur |
-| `fait_receptions` | 1 réception |
-| `fait_diffusions` | 1 diffusion (749 TG + 2 vitrine) |
+| `fait_receptions` | 1 commande reçue |
+| `fait_diffusions` | 1 diffusion (un produit, un emplacement, 1 ou 2 semaines) |
 
-## Points d'attention pour l'analyse
+## Limites à connaître
 
-- **Saisonnalité** : comparer « semaines diffusées vs autres semaines » mélange l'effet de l'écran
-  et celui de la saison. La « référence sans écran » (`indicateurs.reference_sans_ecran`) corrige
-  en partie ce biais à partir de l'année précédente.
-- **Promo** : dans ces données, 100 % des semaines diffusées sont en promo et 0 % des autres.
-  L'effet de l'écran et celui de la promo ne peuvent pas être séparés.
-- **Ruptures** : une rupture fait baisser `qte_vendue` mais pas `demande`. Utiliser `demande`
-  pour estimer un potentiel de vente ou entraîner un modèle de prévision.
+- **Données simulées** : les diffusions ont été posées sur les semaines de promo. Dans les 8 catégories
+  avec TG, promo et diffusion sont donc confondues : les gains mesurent « promo + écran ».
+  Les 5 catégories sans TG ont des promos sans écran : c'est la piste pour séparer les deux effets.
+- **Rentabilité** : aucun coût d'écran dans les données ; 100 € par semaine-produit est une hypothèse (`config.py`).
+- **Ruptures** : une rupture fait baisser `qte_vendue` mais pas `demande` ; les semaines en rupture
+  sont exclues des écarts.

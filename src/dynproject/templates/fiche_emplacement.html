@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fiche emplacement — ventes des produits diffusés</title>
+<style>
+  :root { --ref-gris:#c9ced8; --ref:#a8442a; --texte:#1f2430; --gris:#6b7280; --grille:#eceef2; --fond:#f4f5f7;
+          --vert:#1a7f4b; --rouge:#c0262d; --orange-txt:#b4541a; --bleu:#2453c4; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; background:var(--fond); font-family:"Inter","Segoe UI",system-ui,sans-serif; color:var(--texte); }
+  .page { max-width:1200px; margin:auto; display:flex; flex-direction:column; gap:16px; }
+  .carte { background:#fff; border-radius:10px; padding:20px 22px 14px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:17px; margin:0 0 4px; }
+  .sous-titre { color:var(--gris); font-size:13px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; }
+  .kpi { background:#fff; border-radius:10px; padding:14px 16px; }
+  .kpi .lib { font-size:12.5px; color:var(--gris); }
+  .kpi .val { font-size:24px; font-weight:700; margin:4px 0 2px; }
+  .kpi .det { font-size:12px; color:var(--gris); }
+  .pos { color:var(--vert); } .neg { color:var(--rouge); }
+  .entete { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; }
+  .legende { display:flex; gap:14px; font-size:13px; flex-wrap:wrap; }
+  .legende span { display:inline-flex; align-items:center; gap:6px; }
+  .carre { width:12px; height:12px; border-radius:3px; display:inline-block; }
+  .tirets { width:18px; border-top:2px dashed var(--ref); display:inline-block; }
+  .info { background:#f6f7f9; border-radius:8px; padding:10px 14px; margin:12px 0 6px; font-size:13.5px; min-height:40px; }
+  svg { width:100%; height:auto; display:block; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:10px; }
+  th { text-align:left; font-weight:600; color:var(--gris); font-size:12px; border-bottom:1px solid var(--grille); padding:6px; }
+  td { padding:7px 6px; border-bottom:1px solid var(--grille); vertical-align:top; }
+  td.num, th.num { text-align:right; white-space:nowrap; }
+  .badge { display:inline-block; font-size:11px; padding:1px 7px; border-radius:9px; margin:1px 2px 1px 0; }
+  .b-promo { background:#fdeedd; color:var(--orange-txt); }
+  .b-rupt { background:#fde2e3; color:var(--rouge); }
+  .b-ail { background:#e8eefb; color:var(--bleu); }
+  ul.attention { margin:8px 0 0; padding-left:20px; font-size:13.5px; line-height:1.55; }
+  .pastille { width:10px; height:10px; border-radius:3px; display:inline-block; margin-right:6px; vertical-align:-1px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="carte">
+    <h1 id="titre"></h1>
+    <div class="sous-titre" id="identite"></div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="carte">
+    <div class="entete">
+      <div>
+        <h2>Ventes par produit sur l'emplacement</h2>
+        <div class="sous-titre">Unités vendues pendant les semaines sur l'emplacement, comparées à la référence sans écran · étiquette = écart</div>
+      </div>
+      <div class="legende">
+        <span><i class="carre" style="background:#257de0"></i>Vendu sur l'emplacement (couleur du produit)</span>
+        <span><i class="carre" style="background:var(--ref-gris)"></i>Référence sans écran</span>
+      </div>
+    </div>
+    <div class="info" id="info-produits">Survolez un produit pour voir le détail.</div>
+    <svg id="g-produits" role="img"></svg>
+    <table>
+      <thead><tr>
+        <th>Produit</th><th class="num">Diffusions</th><th class="num">Semaines</th><th class="num">Vendu</th>
+        <th class="num">CA TTC</th><th class="num">Réf.</th><th class="num">Écart corrigé</th>
+        <th class="num">Rythme hors diff.</th><th class="num">Écart brut</th><th>Conditions</th>
+      </tr></thead>
+      <tbody id="t-produits"></tbody>
+    </table>
+  </div>
+
+  <div class="carte">
+    <div class="entete">
+      <div>
+        <h2>Occupation hebdomadaire</h2>
+        <div class="sous-titre">Unités vendues par les produits présents sur l'emplacement, semaine par semaine</div>
+      </div>
+      <div class="legende" id="legende-hebdo"></div>
+    </div>
+    <div class="info" id="info-hebdo">Survolez une semaine pour voir le détail.</div>
+    <svg id="g-hebdo" viewBox="0 0 1150 340" role="img"></svg>
+  </div>
+
+  <div class="carte">
+    <h2>Diffusions de la période</h2>
+    <div class="sous-titre">Écart = ventes des semaines diffusées / référence sans écran − 1</div>
+    <table>
+      <thead><tr>
+        <th>Période</th><th>Produit · campagne</th><th class="num">Vendu</th><th class="num">Réf.</th>
+        <th class="num">Écart</th><th>Conditions</th>
+      </tr></thead>
+      <tbody id="t-diffusions"></tbody>
+    </table>
+  </div>
+
+  <div class="carte">
+    <h2>Points d'attention pour l'interprétation</h2>
+    <ul class="attention" id="attention"></ul>
+  </div>
+</div>
+
+<script>
+const D = __DONNEES__;
+const NS = "http://www.w3.org/2000/svg";
+const K = D.kpi;
+// Couleurs catégorielles dans un ordre fixe (palette validée daltonisme) ; au-delà de 8 produits : gris
+const PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+const couleur = {};
+D.produits.forEach((p, i) => (couleur[p.code] = PALETTE[i] || "#9aa1ab"));
+
+function el(parent, nom, attrs) {
+  const e = document.createElementNS(NS, nom);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent.appendChild(e);
+  return e;
+}
+const date = s => new Date(s + "T00:00:00");
+const fmtJour = s => date(s).toLocaleDateString("fr-FR", {day: "numeric", month: "short", year: "numeric"});
+const fmtCourt = s => date(s).toLocaleDateString("fr-FR", {day: "2-digit", month: "2-digit", year: "2-digit"});
+const nb = (v, dec = 0) => v === null || v === undefined ? "—"
+  : v.toLocaleString("fr-FR", {minimumFractionDigits: dec, maximumFractionDigits: dec});
+const euros = v => nb(v) + " €";
+const pct = v => v === null || v === undefined ? "—" : (v >= 0 ? "+" : "−") + Math.abs(v) + " %";
+const classe = v => v === null || v === undefined ? "" : v >= 0 ? "pos" : "neg";
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+function etapeAxe(maxV) {
+  const e = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000].find(e => maxV / e <= 5) || 10000;
+  return {etape: e, max: Math.ceil(maxV / e) * e || 1};
+}
+function grilleY(svg, ax, y, x0, x1) {
+  for (let v = 0; v <= ax.max; v += ax.etape) {
+    el(svg, "line", {x1: x0, x2: x1, y1: y(v), y2: y(v), stroke: "var(--grille)"});
+    el(svg, "text", {x: x0 - 8, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--gris)"}).textContent = nb(v);
+  }
+}
+
+// ---------- En-tête ----------
+const E = D.emplacement;
+document.getElementById("titre").textContent = `${D.id} · ${E.libelle}`;
+document.getElementById("identite").textContent =
+  `${E.type}${E.categorie ? " · catégorie " + E.categorie : ""} · ${D.nb} semaines, du ${fmtJour(D.debut)} au ${fmtJour(D.fin)}`;
+
+// ---------- Indicateurs cumulés ----------
+const kpis = [
+  {lib: "Produits diffusés", val: nb(K.nb_produits), det: `${pluriel(K.nb_diffusions, "diffusion")} sur la période`},
+  {lib: "Occupation", val: `${K["taux_occupation_%"]} %`,
+   det: `${K.nb_semaines_occupees} semaines occupées sur ${D.nb}` +
+        (K.max_produits_meme_semaine > 1 ? ` · jusqu'à ${K.max_produits_meme_semaine} produits la même semaine` : "")},
+  {lib: "Ventes sur l'emplacement", val: nb(K.qte_vendue), det: `unités · ${euros(K.ca_ttc)} TTC`},
+  {lib: "Écart brut", val: `<span class="${classe(K["ecart_brut_%"])}">${pct(K["ecart_brut_%"])}</span>`,
+   det: "vs le rythme hors diffusion de chaque produit, saisons mélangées"},
+  {lib: "Écart vs référence sans écran", val: `<span class="${classe(K["ecart_reference_%"])}">${pct(K["ecart_reference_%"])}</span>`,
+   det: (K.gain_estime_unites !== null ? `≈ ${K.gain_estime_unites >= 0 ? "+" : "−"}${nb(Math.abs(K.gain_estime_unites))} unités · ` : "") +
+        "corrigé de la saison" + (K.nb_semaines_rupture ? ", hors semaines en rupture" : "")},
+  {lib: "Ruptures pendant la diffusion", val: nb(K.nb_semaines_rupture),
+   det: K.nb_semaines_rupture ? `semaine-produit · ${nb(K.ventes_perdues)} ventes perdues` : "aucune sur la période"},
+];
+document.getElementById("kpis").innerHTML = kpis.map(k =>
+  `<div class="kpi"><div class="lib">${k.lib}</div><div class="val">${k.val}</div><div class="det">${k.det}</div></div>`).join("");
+
+// ---------- Graphique par produit : vendu vs référence ----------
+(function graphiqueProduits() {
+  const svg = document.getElementById("g-produits");
+  const n = D.produits.length;
+  if (!n) { svg.style.display = "none"; return; }
+  const W = 1150, H = 330, M = {haut: 34, droite: 8, bas: 46, gauche: 48};
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const pw = W - M.gauche - M.droite, ph = H - M.haut - M.bas;
+  const pas = pw / n, groupe = Math.min(pas * 0.7, 120), lb = (groupe - 2) / 2;  // 2 px d'écart entre les barres
+  const ax = etapeAxe(Math.max(...D.produits.map(p => Math.max(p.vendu, p.ref))));
+  const y = v => M.haut + ph * (1 - v / ax.max);
+  grilleY(svg, ax, y, M.gauche, W - M.droite);
+  const info = document.getElementById("info-produits");
+  let selection = null;
+
+  D.produits.forEach((p, i) => {
+    const x0 = M.gauche + i * pas + (pas - groupe) / 2;
+    const barre = (x, v, fill) => {
+      const h = Math.max(0, y(0) - y(v)), r = Math.min(4, h / 2, lb / 2);
+      // coins arrondis en haut seulement (bas posé sur la ligne de base)
+      return el(svg, "path", {d: `M${x},${y(0)} V${y(v) + r} Q${x},${y(v)} ${x + r},${y(v)} H${x + lb - r} ` +
+                                  `Q${x + lb},${y(v)} ${x + lb},${y(v) + r} V${y(0)} Z`, fill});
+    };
+    barre(x0, p.vendu, couleur[p.code]);
+    barre(x0 + lb + 2, p.ref, "var(--ref-gris)");
+    // Étiquette : l'écart, ou « rupture » quand toutes les semaines étaient en rupture (écart non mesurable)
+    const t = p.ecart !== null ? pct(p.ecart) : p.ruptures ? "rupture" : null;
+    if (t) {
+      const lw = t.length * 7 + 12, cx = x0 + groupe / 2, yh = y(Math.max(p.vendu, p.ref)) - 24;
+      el(svg, "rect", {x: cx - lw / 2, y: yh, width: lw, height: 18, rx: 9, fill: "#fff", stroke: "#d3d7de"});
+      el(svg, "text", {x: cx, y: yh + 12.5, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700,
+                       fill: p.ecart !== null && p.ecart >= 0 ? "var(--vert)" : "var(--rouge)"}).textContent = t;
+    }
+    // Libellé sous la barre seulement s'il y a la place (~90 px par produit) ; sinon le code seul,
+    // le libellé restant lisible dans le tableau juste en dessous (même couleur, même ordre).
+    if (pas >= 90) {
+      const lib = p.libelle.length > 24 ? p.libelle.slice(0, 23) + "…" : p.libelle;
+      el(svg, "text", {x: x0 + groupe / 2, y: H - 26, "text-anchor": "middle", "font-size": 11.5, fill: "var(--texte)"}).textContent = lib;
+    }
+    el(svg, "text", {x: x0 + groupe / 2, y: H - 11, "text-anchor": "middle", "font-size": pas >= 90 ? 10.5 : 10,
+                     fill: "var(--gris)"}).textContent = pas >= 60 ? p.code : p.code.slice(4);
+
+    const zone = el(svg, "rect", {x: M.gauche + i * pas, y: M.haut - 28, width: pas, height: ph + 28, fill: "transparent"});
+    zone.addEventListener("mouseenter", () => {
+      if (selection) selection.remove();
+      selection = el(svg, "rect", {x: x0 - 4, y: M.haut - 30, width: groupe + 8, height: ph + 30, fill: "none",
+                                   stroke: "#1f2430", "stroke-width": 1.2, rx: 6, "pointer-events": "none"});
+      info.innerHTML = `<span class="pastille" style="background:${couleur[p.code]}"></span><b>${p.code} · ${p.libelle}</b> · ` +
+        `${pluriel(p.nb_diffusions, "diffusion")}, ${pluriel(p.nb_semaines, "semaine")} sur l'emplacement · ` +
+        `${nb(p.vendu)} unités vendues (${euros(p.ca)} TTC) · référence ${nb(p.ref, 1)} · écart corrigé ` +
+        `<b class="${classe(p.ecart)}">${pct(p.ecart)}</b><br>rythme habituel hors diffusion ${nb(p.moy_hors, 1)} / sem. · ` +
+        `écart brut <span class="${classe(p.ecart_brut)}">${pct(p.ecart_brut)}</span>` +
+        (p.ruptures ? ` · <span style="color:var(--rouge)">${pluriel(p.ruptures, "semaine")} en rupture, ${p.perdues} ventes perdues</span>` : "");
+    });
+  });
+  el(svg, "line", {x1: M.gauche, x2: W - M.droite, y1: y(0), y2: y(0), stroke: "#c9ccd3"});
+
+  document.getElementById("t-produits").innerHTML = D.produits.map(p => `<tr>
+    <td><span class="pastille" style="background:${couleur[p.code]}"></span>${p.code} · ${p.libelle}</td>
+    <td class="num">${p.nb_diffusions}</td><td class="num">${p.nb_semaines}</td><td class="num">${nb(p.vendu)}</td>
+    <td class="num">${euros(p.ca)}</td><td class="num">${nb(p.ref, 1)}</td>
+    <td class="num ${classe(p.ecart)}"><b>${pct(p.ecart)}</b></td><td class="num">${nb(p.moy_hors, 1)}</td>
+    <td class="num ${classe(p.ecart_brut)}">${pct(p.ecart_brut)}</td>
+    <td>${(p.promo ? '<span class="badge b-promo">promo</span>' : "") + (p.ruptures ? '<span class="badge b-rupt">rupture</span>' : "") || "—"}</td>
+  </tr>`).join("");
+})();
+
+// ---------- Occupation hebdomadaire : barres empilées par produit ----------
+(function graphiqueHebdo() {
+  const svg = document.getElementById("g-hebdo");
+  const W = 1150, H = 340, M = {haut: 12, droite: 8, bas: 30, gauche: 44};
+  const n = D.semaines.length;
+  const pw = W - M.gauche - M.droite, ph = H - M.haut - M.bas;
+  const pas = pw / n, largeur = pas * 0.8;
+  const totaux = D.semaines.map(s => s.produits.reduce((a, p) => a + p.q, 0));
+  const ax = etapeAxe(Math.max(1, ...totaux, ...D.semaines.map(s => s.ref ?? 0)));
+  const y = v => M.haut + ph * (1 - v / ax.max);
+  grilleY(svg, ax, y, M.gauche, W - M.droite);
+  document.getElementById("legende-hebdo").innerHTML =
+    D.produits.map(p => `<span><i class="carre" style="background:${couleur[p.code]}"></i>${p.libelle}</span>`).join("") +
+    `<span><i class="tirets"></i>Référence sans écran</span>`;
+  const info = document.getElementById("info-hebdo");
+  let selection = null, moisPrecedent = null;
+
+  D.semaines.forEach((s, i) => {
+    const x = M.gauche + i * pas + (pas - largeur) / 2;
+    let cumul = 0;
+    s.produits.forEach((p, j) => {
+      const h = y(cumul) - y(cumul + p.q);
+      // 2 px de fond entre deux produits empilés
+      el(svg, "rect", {x, y: y(cumul + p.q), width: largeur, height: Math.max(0, h),
+                       fill: couleur[p.code], rx: j === s.produits.length - 1 ? 2 : 0});
+      if (j > 0) el(svg, "rect", {x, y: y(cumul) - 1, width: largeur, height: 2, fill: "#fff"});
+      cumul += p.q;
+    });
+    if (s.ref !== null)
+      el(svg, "line", {x1: x - 1, x2: x + largeur + 1, y1: y(s.ref), y2: y(s.ref), stroke: "var(--ref)",
+                       "stroke-width": 2, "stroke-dasharray": "3 3", "pointer-events": "none"});
+    const zone = el(svg, "rect", {x: M.gauche + i * pas, y: M.haut, width: pas, height: ph, fill: "transparent"});
+    zone.addEventListener("mouseenter", () => {
+      if (selection) selection.remove();
+      selection = el(svg, "rect", {x: x - 1.5, y: M.haut, width: largeur + 3, height: ph, fill: "#1f2430",
+                                   "fill-opacity": 0.06, "pointer-events": "none"});
+      info.innerHTML = `<b>Semaine du ${fmtJour(s.d)}</b> · ` + (s.produits.length
+        ? s.produits.map(p => `<span class="pastille" style="background:${couleur[p.code]}"></span>${p.libelle} : ` +
+            `${pluriel(p.q, "unité")}${p.rupture ? ' <span style="color:var(--rouge)">(rupture)</span>' : ""}`).join(" · ") +
+          (s.ref !== null ? ` · référence ≈ ${nb(s.ref, 1)} (${pct(s.ref > 0 ? Math.round((totaux[i] / s.ref - 1) * 100) : null)})` : "")
+        : "emplacement libre (aucun produit diffusé)");
+    });
+    const mois = date(s.d).getMonth();
+    if (mois !== moisPrecedent) {
+      el(svg, "text", {x: x + largeur / 2, y: H - 10, "text-anchor": "middle", "font-size": 11.5, fill: "var(--gris)"})
+        .textContent = date(s.d).toLocaleDateString("fr-FR", {month: "short"});
+      moisPrecedent = mois;
+    }
+  });
+  el(svg, "line", {x1: M.gauche, x2: W - M.droite, y1: y(0), y2: y(0), stroke: "#c9ccd3"});
+})();
+
+// ---------- Tableau des diffusions ----------
+(function tableau() {
+  const corps = document.getElementById("t-diffusions");
+  if (!D.diffusions.length) {
+    corps.innerHTML = `<tr><td colspan="6" style="color:var(--gris)">Aucune diffusion sur la période.</td></tr>`;
+    return;
+  }
+  corps.innerHTML = D.diffusions.map(d => `<tr>
+    <td>${fmtCourt(d.debut)} → ${fmtCourt(d.fin)}<br><span class="sous-titre">${d.nb_sem} sem.</span></td>
+    <td><span class="pastille" style="background:${couleur[d.code]}"></span>${d.code} · ${d.libelle}<br><span class="sous-titre">${d.campagne}</span></td>
+    <td class="num">${nb(d.vendu)}</td><td class="num">${nb(d.ref, 1)}</td>
+    <td class="num ${classe(d.ecart)}"><b>${pct(d.ecart)}</b></td>
+    <td>${[d.promo ? '<span class="badge b-promo">promo</span>' : "",
+           d.rupture ? '<span class="badge b-rupt">rupture</span>' : "",
+           d.ailleurs ? '<span class="badge b-ail">aussi ailleurs</span>' : ""].join("") || "—"}</td>
+  </tr>`).join("");
+})();
+
+// ---------- Points d'attention ----------
+(function attention() {
+  const pts = [];
+  if (!K.nb_diffusions) pts.push("Aucune diffusion sur la période : impossible de mesurer l'effet de l'emplacement.");
+  if (K.promo_toutes_semaines && K.nb_diffusions)
+    pts.push("<b>Promo :</b> toutes les semaines diffusées sont aussi en promo. Les écarts cumulent l'effet de " +
+             "l'emplacement et celui de la promo, qu'on ne peut pas séparer avec ces données.");
+  const ailleurs = D.diffusions.filter(d => d.ailleurs).length;
+  if (ailleurs)
+    pts.push(`<b>Diffusions simultanées :</b> ${pluriel(ailleurs, "diffusion")} tombe${ailleurs > 1 ? "nt" : ""} la même semaine ` +
+             "qu'une diffusion du même produit sur un autre emplacement. L'effet propre de cet emplacement ne peut pas être isolé.");
+  if (K.max_produits_meme_semaine > 1)
+    pts.push(`<b>Emplacement partagé :</b> jusqu'à ${K.max_produits_meme_semaine} produits diffusés la même semaine. ` +
+             "Les produits se partagent l'attention : l'effet d'une diffusion dépend aussi de ses voisins.");
+  if (K.nb_semaines_rupture)
+    pts.push(`<b>Ruptures :</b> ${pluriel(K.nb_semaines_rupture, "semaine-produit")} en rupture pendant une diffusion ` +
+             `(${nb(K.ventes_perdues)} ventes perdues). Elles sont exclues de l'écart corrigé. Vérifier le stock avant de programmer l'écran.`);
+  const contre = D.produits.filter(p => p.ecart_brut !== null && p.ecart !== null && Math.sign(p.ecart_brut) !== Math.sign(p.ecart));
+  if (contre.length)
+    pts.push(`<b>Saisonnalité :</b> pour ${contre.map(p => p.libelle).join(", ")}, l'écart brut et l'écart corrigé sont de signes opposés. ` +
+             "Le produit a été diffusé hors de sa saison forte (ou en pleine saison) : seul l'écart corrigé tient compte de la période.");
+  pts.push(`<b>Écart brut vs écart corrigé :</b> l'écart brut (${pct(K["ecart_brut_%"])}) compare chaque produit à son rythme ` +
+           `moyen hors diffusion sur l'année. L'écart corrigé (${pct(K["ecart_reference_%"])}) le compare à la même période ` +
+           "de l'année précédente, recalée au niveau actuel.");
+  document.getElementById("attention").innerHTML = pts.map(p => `<li>${p}</li>`).join("");
+})();
+</script>
+</body>
+</html>

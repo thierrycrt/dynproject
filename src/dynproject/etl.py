@@ -1,12 +1,16 @@
 """Construction du schéma en étoile à partir des données brutes (bronze -> silver).
 
-Entrées (jamais modifiées) :
-  historique_parapharmacie_5ans.csv  1 ligne = produit x semaine, tout dans une seule table
-  tg_compact.txt                     749 diffusions en tête de gondole (date:codes, * = 2 semaines)
-  + les 2 diffusions vitrine de diffusion.csv, reprises dans DIFFUSIONS_VITRINE
+Entrées (data/raw, jamais modifiées) :
+  historique_parapharmacie_5ans_v2.csv  1 ligne = produit x semaine, toutes les infos mélangées
+  tg_compact_v2.txt                     diffusions en tête de gondole, « date:codes », * = 2 semaines
+  tetes_de_gondole.csv                  les TG qui existent : id_emplacement ; categorie
+  diffusions_vitrine.csv                les diffusions en vitrine
 
-Sorties : 4 dimensions + 4 tables de faits.
-Usage : tables, controles = construire_etoile(); exporter(tables, dossier)
+Sorties (data/processed) :
+  dimensions : dim_produit, dim_fournisseur, dim_temps, dim_emplacement
+  faits      : fait_ventes_stock, fait_commandes, fait_receptions, fait_diffusions
+
+Usage : tables, controles = construire_etoile() ; exporter(tables)
 """
 from pathlib import Path
 
@@ -15,19 +19,8 @@ import pandas as pd
 from . import config
 from .chargement import ecrire_csv
 
-# Les 2 diffusions vitrine de diffusion.csv (trop peu de lignes pour un fichier à part)
-DIFFUSIONS_VITRINE = pd.DataFrame({
-    "id_diffusion": ["DIF0001", "DIF0002"],
-    "code_produit": ["PARA0013", "PARA0013"],
-    "id_emplacement": ["VIT01", "VIT01"],
-    "date_debut": ["2026-06-15", "2026-08-10"],
-    "nb_semaines": [1, 2],
-    "campagne": ["Été 2026 - vague 1", "Été 2026 - vague 2"],
-    "source_fichier": ["diffusion.csv", "diffusion.csv"],
-})
 
-
-# ---------- Lecture ----------
+# ---------- 1. Lecture des fichiers bruts ----------
 def lire_historique(chemin: Path = config.FICHIER_HISTORIQUE) -> pd.DataFrame:
     h = pd.read_csv(chemin, sep=config.CSV_SEP, decimal=config.CSV_DECIMAL)
     h["semaine"] = pd.to_datetime(h["semaine"])
@@ -35,28 +28,31 @@ def lire_historique(chemin: Path = config.FICHIER_HISTORIQUE) -> pd.DataFrame:
 
 
 def lire_tg_compact(chemin: Path = config.FICHIER_TG_COMPACT) -> pd.DataFrame:
-    """Reconstruit les diffusions TG depuis la transcription compacte : 2022-01-17:38*,45 ..."""
+    """« 2022-01-17:38*,45 » -> 2 lignes : PARA0038 pendant 2 semaines, PARA0045 pendant 1 semaine."""
     lignes = []
-    for ligne in Path(chemin).read_text().split():
+    for ligne in Path(chemin).read_text(encoding="utf-8").split():
         date, codes = ligne.split(":")
         for c in codes.split(","):
-            lignes.append({"date_debut": date,
+            lignes.append({"date_debut": pd.Timestamp(date),
                            "code_produit": f"PARA{int(c.rstrip('*')):04d}",
                            "nb_semaines": 2 if c.endswith("*") else 1})
-    tg = pd.DataFrame(lignes)
-    tg["id_diffusion"] = [f"DIF{i:04d}" for i in range(1, len(tg) + 1)]
-    return tg
+    return pd.DataFrame(lignes)
 
 
-# ---------- Dimensions ----------
+def lire_csv_brut(chemin: Path) -> pd.DataFrame:
+    return pd.read_csv(chemin, sep=config.CSV_SEP)
+
+
+# ---------- 2. Dimensions ----------
 def construire_dim_produit(h: pd.DataFrame) -> pd.DataFrame:
-    dim = (h[["code_produit", "libelle", "categorie", "marque", "fournisseur",
-              "delai_standard_sem", "conditionnement", "prix_achat_ht", "prix_vente_ttc"]]
+    """Les attributs qui ne changent pas d'une semaine à l'autre, une fois par produit."""
+    dim = (h[["code_produit", "libelle", "categorie", "marque", "fournisseur", "delai_standard_sem",
+              "conditionnement", "prix_achat_ht", "prix_vente_ttc"]]
            .drop_duplicates()
            .rename(columns={"fournisseur": "code_fournisseur"})
-           .sort_values("code_produit")
-           .reset_index(drop=True))
-    assert dim["code_produit"].is_unique, "un produit a plusieurs versions d'attributs"
+           .sort_values("code_produit").reset_index(drop=True))
+    if not dim["code_produit"].is_unique:
+        raise ValueError("un produit a des attributs différents selon les semaines")
     return dim
 
 
@@ -71,134 +67,121 @@ def construire_dim_fournisseur(dim_produit: pd.DataFrame) -> pd.DataFrame:
 def construire_dim_temps(h: pd.DataFrame) -> pd.DataFrame:
     sem = pd.Series(sorted(h["semaine"].unique()))
     iso = sem.dt.isocalendar()
-    return pd.DataFrame({
-        "semaine": sem.dt.date,
-        "annee": sem.dt.year,
-        "num_semaine": iso["week"].astype(int).values,
-        "mois": sem.dt.month,
-        "trimestre": sem.dt.quarter,
-        "annee_iso": iso["year"].astype(int).values,
-    })
+    return pd.DataFrame({"semaine": sem.dt.date, "annee": sem.dt.year, "mois": sem.dt.month,
+                         "trimestre": sem.dt.quarter, "annee_iso": iso["year"].astype(int).values,
+                         "num_semaine": iso["week"].astype(int).values})
 
 
-def construire_dim_emplacement(dim_produit: pd.DataFrame) -> pd.DataFrame:
-    cats = sorted(dim_produit["categorie"].unique())
-    return pd.DataFrame(
-        [{"id_emplacement": f"TG{i:02d}", "type_emplacement": "Tête de gondole",
-          "libelle": f"TG {c}", "categorie": c} for i, c in enumerate(cats, 1)]
-        + [{"id_emplacement": "VIT01", "type_emplacement": "Vitrine",
-            "libelle": "Vitrine", "categorie": None}])
+def construire_dim_emplacement(tetes_de_gondole: pd.DataFrame) -> pd.DataFrame:
+    """Les TG déclarées dans tetes_de_gondole.csv, plus la vitrine."""
+    tg = tetes_de_gondole.assign(type_emplacement="Tête de gondole",
+                                 libelle="TG " + tetes_de_gondole["categorie"])
+    vitrine = pd.DataFrame([{"id_emplacement": "VIT01", "type_emplacement": "Vitrine",
+                             "libelle": "Vitrine", "categorie": None}])
+    return pd.concat([tg, vitrine], ignore_index=True)[["id_emplacement", "type_emplacement", "libelle",
+                                                        "categorie"]]
 
 
-# ---------- Faits ----------
+# ---------- 3. Faits ----------
 def construire_fait_ventes_stock(h: pd.DataFrame) -> pd.DataFrame:
-    return h[["semaine", "code_produit", "promo", "stock_debut", "demande", "qte_vendue",
-              "ventes_perdues", "stock_fin", "en_cours_fournisseur", "rupture",
-              "ca_ttc", "valeur_stock_ht"]].copy()
+    return h[["semaine", "code_produit", "promo", "stock_debut", "demande", "qte_vendue", "ventes_perdues",
+              "stock_fin", "en_cours_fournisseur", "rupture", "ca_ttc", "valeur_stock_ht"]].copy()
 
 
 def construire_fait_commandes(h: pd.DataFrame) -> pd.DataFrame:
     return (h.loc[h["num_commande"].notna(),
                   ["num_commande", "semaine", "code_produit", "qte_commandee", "date_reception_prevue"]]
-            .rename(columns={"semaine": "semaine_commande"}))
+            .rename(columns={"semaine": "semaine_commande"}).reset_index(drop=True))
 
 
-def construire_fait_receptions(h: pd.DataFrame, fait_commandes: pd.DataFrame):
-    """1 ligne par réception.
+def construire_fait_receptions(h: pd.DataFrame, fait_commandes: pd.DataFrame) -> pd.DataFrame:
+    """1 ligne par commande reçue.
 
-    242 cellules contiennent 2 réceptions « REC1;REC2 » (violation de la 1re forme normale) :
-    on les éclate. Chaque réception livre la quantité exacte de sa commande.
-    Retourne (table, contrôle « qte_recue = somme des commandes livrées »).
+    Quand deux commandes arrivent la même semaine, la cellule contient « CMD_a;CMD_b »
+    (violation de la 1re forme normale) : on éclate la cellule en deux lignes avec explode().
+    Chaque ligne reçoit la quantité de sa commande.
     """
-    r = h.loc[h["num_reception"].notna(),
-              ["num_reception", "commandes_receptionnees", "semaine", "code_produit", "qte_recue"]].copy()
-    r["num_reception"] = r["num_reception"].str.split(";")
+    r = h.loc[h["num_reception"].notna(), ["num_reception", "commandes_receptionnees", "semaine",
+                                          "code_produit"]].copy()
     r["num_commande"] = r["commandes_receptionnees"].str.split(";")
-    qte_cmd = fait_commandes.set_index("num_commande")["qte_commandee"]
-    controle = bool((r["num_commande"].apply(lambda l: qte_cmd.reindex(l).sum()) == r["qte_recue"]).all())
-    rec = (r.explode(["num_reception", "num_commande"])
+    rec = (r.explode("num_commande")
            .rename(columns={"semaine": "semaine_reception"})
            [["num_reception", "num_commande", "semaine_reception", "code_produit"]]
            .reset_index(drop=True))
-    rec["qte_recue"] = qte_cmd.reindex(rec["num_commande"]).values
-    return rec, controle
+    rec["qte_recue"] = rec["num_commande"].map(fait_commandes.set_index("num_commande")["qte_commandee"])
+    return rec
 
 
-def construire_fait_diffusions(tg: pd.DataFrame, dim_produit: pd.DataFrame,
+def construire_fait_diffusions(tg: pd.DataFrame, vitrine: pd.DataFrame, dim_produit: pd.DataFrame,
                                dim_emplacement: pd.DataFrame) -> pd.DataFrame:
-    """Diffusions TG (emplacement = TG de la catégorie du produit) + diffusions vitrine."""
-    tg = tg.merge(dim_produit[["code_produit", "categorie"]], on="code_produit", how="left")
-    tg = tg.merge(dim_emplacement[["id_emplacement", "categorie"]], on="categorie", how="left")
-    dd = pd.to_datetime(tg["date_debut"])
-    tg["campagne"] = (tg["categorie"] + " - " + dd.dt.year.astype(str) + "-S"
-                      + dd.dt.isocalendar()["week"].astype(int).map("{:02d}".format).values)
-    tg["source_fichier"] = "diffusion_toutes_TG.csv"
+    """Diffusions TG (l'emplacement = la TG de la catégorie du produit) + diffusions vitrine."""
+    tg = (tg.merge(dim_produit[["code_produit", "categorie"]], on="code_produit", how="left")
+            .merge(dim_emplacement[["id_emplacement", "categorie"]], on="categorie", how="left"))
+    iso = tg["date_debut"].dt.isocalendar()
+    tg["campagne"] = (tg["categorie"] + " - " + iso["year"].astype(str) + "-S"
+                      + iso["week"].astype(int).map("{:02d}".format))
+    vit = vitrine.assign(date_debut=pd.to_datetime(vitrine["date_debut"]))
 
-    fd = pd.concat([tg, DIFFUSIONS_VITRINE], ignore_index=True)
-    fd["id_diffusion_source"] = fd["id_diffusion"]
-    fd["id_diffusion"] = [f"D{i:04d}" for i in range(1, len(fd) + 1)]
-    fd["date_fin"] = (pd.to_datetime(fd["date_debut"])
-                      + pd.to_timedelta(fd["nb_semaines"] * 7 - 1, unit="D")).dt.date
+    fd = pd.concat([tg.assign(source="tg_compact"), vit.assign(source="diffusions_vitrine")], ignore_index=True)
+    fd = fd.sort_values(["date_debut", "id_emplacement", "code_produit"]).reset_index(drop=True)
+    fd["id_diffusion"] = [f"D{i:05d}" for i in range(1, len(fd) + 1)]
+    fd["date_fin"] = fd["date_debut"] + pd.to_timedelta(fd["nb_semaines"] * 7 - 1, unit="D")
     fd["ecran"] = "Pulse"
-    fd["nb_passages_jour"] = 48
-    fd["duree_spot_s"] = 15
-    return fd[["id_diffusion", "id_diffusion_source", "source_fichier", "code_produit", "id_emplacement",
-               "date_debut", "date_fin", "nb_semaines", "campagne", "ecran", "nb_passages_jour",
-               "duree_spot_s"]]
+    return fd[["id_diffusion", "code_produit", "id_emplacement", "date_debut", "date_fin", "nb_semaines",
+               "campagne", "ecran", "source"]]
 
 
-# ---------- Contrôles d'intégrité ----------
-def controler(t: dict, tg: pd.DataFrame) -> dict:
-    """Contrôles d'intégrité du schéma : {libellé: True/False}."""
+# ---------- 4. Contrôles d'intégrité ----------
+def controler(t: dict) -> dict:
+    """Vérifie que le schéma est cohérent. Rend {libellé du contrôle: True / False}."""
+    v, cmd, rec, dif = t["fait_ventes_stock"], t["fait_commandes"], t["fait_receptions"], t["fait_diffusions"]
+    prod = t["dim_produit"].set_index("code_produit")
     c = {}
-    c["Réceptions : 1 ligne = 1 réception (clé unique)"] = t["fait_receptions"]["num_reception"].is_unique
-    tg = tg.merge(t["dim_produit"][["code_produit", "categorie"]], on="code_produit", how="left") \
-           .merge(t["dim_emplacement"][["id_emplacement", "categorie"]], on="categorie", how="left")
-    c["TG : 749 diffusions"] = len(tg) == 749
-    c["TG : catégorie trouvée pour chaque produit"] = tg["id_emplacement"].notna().all()
 
-    # Valeurs témoins relevées dans le fichier d'origine diffusion_toutes_TG.csv
-    idx = {r: i for i, r in enumerate(tg["id_diffusion"])}
-    n_meme_tg = tg.groupby(["id_emplacement", "date_debut"])["code_produit"].transform("count")
-    attendu = {"DIF0014": 2, "DIF0024": 2, "DIF0075": 5, "DIF0180": 3, "DIF0332": 3, "DIF0453": 3, "DIF0001": 1}
-    c["TG : nb_produits_meme_tg recalculé = valeurs d'origine (échantillon)"] = all(
-        n_meme_tg.iloc[idx[k]] == v for k, v in attendu.items())
-    temoins = {"DIF0098": ("PARA0068", "2022-07-18", 2), "DIF0458": ("PARA0007", "2024-12-30", 1),
-               "DIF0611": ("PARA0094", "2025-12-22", 2), "DIF0749": ("PARA0091", "2026-11-09", 1)}
-    c["TG : lignes témoins identiques à l'original"] = all(
-        tuple(tg.loc[idx[k], ["code_produit", "date_debut", "nb_semaines"]]) == v for k, v in temoins.items())
-    fd = t["fait_diffusions"]
-    c["TG : libellés campagne (ex. DIF0458 = Soins visage - 2024-S01)"] = (
-        fd.loc[fd["id_diffusion_source"].eq("DIF0458") & fd["source_fichier"].eq("diffusion_toutes_TG.csv"),
-               "campagne"].iat[0] == "Soins visage - 2024-S01")
+    # Clés
+    c["fait_ventes_stock : (semaine, produit) unique"] = not v.duplicated(["semaine", "code_produit"]).any()
+    c["fait_commandes : num_commande unique"] = cmd["num_commande"].is_unique
+    c["fait_receptions : (réception, commande) unique"] = not rec.duplicated(["num_reception", "num_commande"]).any()
+    c["fait_diffusions : id_diffusion unique"] = dif["id_diffusion"].is_unique
 
-    c["Faits -> dim_produit : toutes les clés existent"] = all(
-        t[n]["code_produit"].isin(t["dim_produit"]["code_produit"]).all()
+    # Clés étrangères : chaque fait pointe vers une ligne de dimension qui existe
+    c["Faits -> dim_produit : tous les produits existent"] = all(
+        t[n]["code_produit"].isin(prod.index).all()
         for n in ["fait_ventes_stock", "fait_commandes", "fait_receptions", "fait_diffusions"])
-    c["Réceptions -> commandes : chaque réception pointe une commande"] = (
-        t["fait_receptions"]["num_commande"].isin(t["fait_commandes"]["num_commande"]).all())
+    c["Réceptions -> commandes : chaque réception pointe une commande"] = rec["num_commande"].isin(
+        cmd["num_commande"]).all()
+    c["Diffusions -> dim_emplacement : chaque diffusion a un emplacement existant"] = dif["id_emplacement"].isin(
+        t["dim_emplacement"]["id_emplacement"]).all()
 
-    rec = t["fait_receptions"].groupby(["semaine_reception", "code_produit"])["qte_recue"].sum()
-    v = t["fait_ventes_stock"].set_index(["semaine", "code_produit"])
-    qr = rec.reindex(v.index, fill_value=0)
-    c["Stock reconstruit via jointure : début + reçu - vendu = fin"] = (
-        (v["stock_debut"] + qr - v["qte_vendue"]) == v["stock_fin"]).all()
-    c["Clé fait_ventes_stock (semaine, produit) unique"] = not v.index.duplicated().any()
+    # Règles de gestion
+    q_rec = (rec.groupby(["semaine_reception", "code_produit"])["qte_recue"].sum()
+             .rename_axis(["semaine", "code_produit"]))
+    vv = v.set_index(["semaine", "code_produit"])
+    recu = q_rec.reindex(vv.index, fill_value=0)
+    c["Stock : début + reçu - vendu = fin (via la jointure réceptions)"] = (
+        (vv["stock_debut"] + recu - vv["qte_vendue"]) == vv["stock_fin"]).all()
+    c["Ventes : vendu = min(demande, stock disponible)"] = (
+        vv["qte_vendue"] == vv["demande"].clip(upper=vv["stock_debut"] + recu)).all()
+    c["Ventes : perdues = demande - vendu, rupture = (perdues > 0)"] = (
+        (vv["ventes_perdues"] == vv["demande"] - vv["qte_vendue"]).all()
+        and (vv["rupture"] == (vv["ventes_perdues"] > 0).astype(int)).all())
+    prix = v["code_produit"].map(prod["prix_vente_ttc"])
+    c["CA : ca_ttc = qte_vendue x prix_vente_ttc"] = ((v["qte_vendue"] * prix).round(2) - v["ca_ttc"]).abs().max() < 0.01
+    c["Commandes : quantité multiple du conditionnement"] = (
+        cmd["qte_commandee"] % cmd["code_produit"].map(prod["conditionnement"]) == 0).all()
     return {k: bool(ok) for k, ok in c.items()}
 
 
-# ---------- Orchestration ----------
+# ---------- 5. Orchestration ----------
 def construire_etoile(chemin_historique: Path = config.FICHIER_HISTORIQUE,
-                      chemin_tg: Path = config.FICHIER_TG_COMPACT):
-    """Construit toutes les tables. Retourne (tables, contrôles)."""
+                      chemin_tg: Path = config.FICHIER_TG_COMPACT,
+                      chemin_tetes: Path = config.FICHIER_TETES_DE_GONDOLE,
+                      chemin_vitrine: Path = config.FICHIER_DIFFUSIONS_VITRINE):
+    """Construit toutes les tables. Rend (tables, contrôles)."""
     h = lire_historique(chemin_historique)
-    tg = lire_tg_compact(chemin_tg)
-
     dim_produit = construire_dim_produit(h)
-    dim_emplacement = construire_dim_emplacement(dim_produit)
+    dim_emplacement = construire_dim_emplacement(lire_csv_brut(chemin_tetes))
     fait_commandes = construire_fait_commandes(h)
-    fait_receptions, controle_receptions = construire_fait_receptions(h, fait_commandes)
-
     tables = {
         "dim_produit": dim_produit,
         "dim_fournisseur": construire_dim_fournisseur(dim_produit),
@@ -206,14 +189,13 @@ def construire_etoile(chemin_historique: Path = config.FICHIER_HISTORIQUE,
         "dim_emplacement": dim_emplacement,
         "fait_ventes_stock": construire_fait_ventes_stock(h),
         "fait_commandes": fait_commandes,
-        "fait_receptions": fait_receptions,
-        "fait_diffusions": construire_fait_diffusions(tg, dim_produit, dim_emplacement),
+        "fait_receptions": construire_fait_receptions(h, fait_commandes),
+        "fait_diffusions": construire_fait_diffusions(lire_tg_compact(chemin_tg), lire_csv_brut(chemin_vitrine),
+                                                      dim_produit, dim_emplacement),
     }
-    controles = {"Réceptions : qte_recue = somme des commandes livrées": controle_receptions}
-    controles.update(controler(tables, tg))
-    return tables, controles
+    return tables, controler(tables)
 
 
 def exporter(tables: dict, dossier: Path = config.DOSSIER_PROCESSED) -> None:
     for nom, t in tables.items():
-        ecrire_csv(t, Path(dossier) / f"{nom}.csv", excel=False)
+        ecrire_csv(t, Path(dossier) / f"{nom}.csv")

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Statistiques de ventes sur écrans Pulse</title>
+<style>
+  :root { --bleu:#1f4fa3; --bleu-clair:#e8eefb; --texte:#1f2430; --gris:#6b7280; --gris-clair:#9aa1ab;
+          --grille:#eceef2; --fond:#f3f5f8; --vert:#1a7f4b; --vert-fond:#e3f6ea; --orange:#b4541a; --orange-fond:#fdeedd;
+          --rouge:#c0262d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fond); font-family:"Inter","Segoe UI",system-ui,sans-serif; color:var(--texte); }
+  header { background:linear-gradient(100deg, #24489c 0%, #1e78d4 55%, #1aa3ec 100%); color:#fff; padding:26px 0 24px; }
+  .contenu { max-width:1240px; margin:auto; padding:0 28px; }
+  header h1 { margin:0; font-size:21px; font-weight:700; }
+  header .sous { font-size:12.5px; opacity:.85; margin-top:3px; }
+  .periode { margin:26px 0 8px; }
+  .periode label { display:block; font-size:14px; font-weight:600; color:#3d4452; margin-bottom:8px; }
+  select { font:inherit; font-size:16px; padding:12px 44px 12px 16px; border:1.5px solid #d3d8e0; border-radius:8px;
+           background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b7280' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 16px center;
+           appearance:none; color:var(--texte); cursor:pointer; }
+  h2 { font-size:24px; font-weight:800; letter-spacing:.2px; margin:40px 0 18px; text-transform:uppercase; }
+  h2 small { font-size:14px; font-weight:400; text-transform:none; }
+  /* Cartes indicateurs */
+  .kpis { display:grid; grid-template-columns:repeat(4, 1fr); gap:20px; }
+  @media (max-width: 1000px) { .kpis { grid-template-columns:repeat(2, 1fr); } }
+  .kpi-titre { font-size:15px; font-weight:700; }
+  .kpi-periode { font-size:11px; color:var(--gris); margin:3px 0 10px; }
+  .carte { background:#fff; border-radius:10px; box-shadow:0 1px 3px rgba(20,30,60,.06); }
+  .kpi .carte { padding:20px 22px 18px; min-height:132px; }
+  .kpi .val { font-size:38px; font-weight:800; color:var(--bleu); line-height:1.1; }
+  .kpi .val small { font-size:17px; color:var(--texte); font-weight:600; margin-left:10px; }
+  .kpi .l1 { font-size:12px; font-weight:600; margin-top:12px; }
+  .kpi .l2 { font-size:11px; color:var(--gris); margin-top:3px; }
+  /* Tableau par emplacement */
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:15px; font-weight:600; color:#5b6372; padding:16px 18px; border-bottom:1px solid var(--grille);
+       cursor:pointer; user-select:none; white-space:nowrap; }
+  th.num { text-align:right; } th.actif { color:var(--bleu); }
+  th .fleche { font-size:13px; margin-left:4px; }
+  td { padding:14px 18px; border-bottom:1px solid var(--grille); font-size:15px; }
+  tr:last-child td { border-bottom:none; }
+  tbody tr:hover { background:#f8fafd; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .ecran b { display:block; font-size:13.5px; }
+  .ecran span { color:var(--gris); font-size:14.5px; }
+  .gain { display:flex; align-items:center; justify-content:flex-end; gap:14px; }
+  .piste { width:112px; height:8px; border-radius:4px; background:#e6e9ef; overflow:hidden; }
+  .piste i { display:block; height:100%; border-radius:4px; background:#2563c9; }
+  .gain b { color:#2563c9; min-width:62px; text-align:right; }
+  .badge { display:inline-block; padding:4px 12px; border-radius:14px; font-weight:700; font-size:15px; }
+  .b-ok { background:var(--vert-fond); color:var(--vert); } .b-ko { background:var(--orange-fond); color:var(--orange); }
+  .pastille { width:10px; height:10px; border-radius:3px; display:inline-block; margin-right:7px; }
+  /* Graphique mensuel */
+  .graph { padding:20px 22px 14px; }
+  .graph-entete { display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap; }
+  .graph h3 { margin:0; font-size:17px; }
+  .graph .sous-titre { color:var(--gris); font-size:13px; margin-top:3px; }
+  .legende { display:flex; gap:6px 16px; flex-wrap:wrap; font-size:12.5px; max-width:640px; justify-content:flex-end; }
+  .legende span { display:inline-flex; align-items:center; }
+  .info { background:#f6f7f9; border-radius:8px; padding:9px 14px; margin:12px 0 4px; font-size:13px; min-height:38px; }
+  svg { width:100%; height:auto; display:block; }
+  .note { font-size:12px; color:var(--gris); margin-top:6px; }
+  ul.methode { font-size:13px; line-height:1.6; color:#3d4452; margin:0; padding:18px 22px 18px 40px; }
+</style>
+</head>
+<body>
+<header><div class="contenu">
+  <h1>Statistiques de Ventes sur écrans Pulse</h1>
+  <div class="sous">Analyse de l'impact merchandising</div>
+</div></header>
+
+<div class="contenu">
+  <div class="periode">
+    <label for="choix-periode">Période</label>
+    <select id="choix-periode"></select>
+  </div>
+
+  <h2>Perf globale du parc d'écrans</h2>
+  <div class="kpis" id="kpis"></div>
+
+  <h2>Perf par TG / campagne sur la période <small>(cliquer un titre de colonne pour trier)</small></h2>
+  <div class="carte">
+    <table>
+      <thead><tr id="entetes"></tr></thead>
+      <tbody id="lignes"></tbody>
+    </table>
+  </div>
+
+  <h2>Perf mois par mois</h2>
+  <div class="carte graph">
+    <div class="graph-entete">
+      <div>
+        <h3>CA additionnel mois par mois</h3>
+        <div class="sous-titre">Ventes générées en plus par vos écrans, tous écrans confondus</div>
+      </div>
+      <div class="legende" id="legende"></div>
+    </div>
+    <div class="info" id="info-mois">Survolez un mois pour voir le détail par écran.</div>
+    <svg id="g-mois" viewBox="0 0 1180 360" role="img"></svg>
+    <div class="note" id="note-mois"></div>
+  </div>
+
+  <h2>Méthode et limites</h2>
+  <div class="carte"><ul class="methode" id="methode"></ul></div>
+  <div style="height:40px"></div>
+</div>
+
+<script>
+const D = __DONNEES__;
+const NS = "http://www.w3.org/2000/svg";
+const date = s => new Date(s + "T00:00:00");
+const fmtCourt = s => date(s).toLocaleDateString("fr-FR", {day: "2-digit", month: "2-digit", year: "numeric"}).replaceAll("/", "-");
+const fmtLong = s => date(s).toLocaleDateString("fr-FR", {day: "numeric", month: "short", year: "numeric"});
+const nb = (v, dec = 0) => v === null || v === undefined ? "—"
+  : v.toLocaleString("fr-FR", {minimumFractionDigits: dec, maximumFractionDigits: dec});
+const euros = v => nb(Math.round(v)) + " €";
+const signe = (v, suffixe = "", dec = 0) => v === null || v === undefined ? "—"
+  : (v >= 0 ? "+" : "−") + nb(Math.abs(v), dec) + suffixe;
+function el(parent, nom, attrs) {
+  const e = document.createElementNS(NS, nom);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent.appendChild(e);
+  return e;
+}
+
+// ---------- Sélecteur de période ----------
+const choix = document.getElementById("choix-periode");
+choix.innerHTML = D.periodes.map((p, i) =>
+  `<option value="${i}" ${p.defaut ? "selected" : ""}>${p.libelle} · ${fmtLong(p.debut)} → ${fmtLong(p.fin_jour)}</option>`).join("");
+choix.addEventListener("change", () => afficher(D.periodes[+choix.value]));
+
+// ---------- Bloc 1 : indicateurs du parc ----------
+function blocKpi(p) {
+  const K = p.kpi, per = `Période d'exposition du ${fmtCourt(p.debut)} au ${fmtCourt(p.fin_jour)}`;
+  const pct = K.nb_references ? K.nb_references_en_hausse / K.nb_references * 100 : null;
+  const cartes = [
+    {t: "Évolution du chiffre d'affaires", v: signe(K["evolution_ca_%"], " %", 1),
+     l1: `CA avec exposition : ${euros(K.ca_avec_exposition)}`,
+     l2: `CA de référence : ${euros(K.ca_reference)} · Gain : ${signe(K.ca_additionnel, " €")}`},
+    {t: "CA additionnel généré", v: signe(K.ca_additionnel, " €"),
+     l1: `CA total généré : ${euros(K.ca_avec_exposition)}`,
+     l2: `CA de référence : ${euros(K.ca_reference)} · Évolution : ${signe(K["evolution_ca_%"], " %", 1)}`},
+    {t: "Évolution des volumes de vente", v: signe(K["evolution_volume_%"], " %", 1),
+     l1: `Volume avec exposition : ${nb(K.volume_avec_exposition)} unités`,
+     l2: `Volume de référence : ${nb(K.volume_reference)} unités · Gain : ${signe(K.volume_additionnel)} unités`},
+    {t: "Nombre de références en évolution +", v: `${K.nb_references_en_hausse}/${K.nb_references}<small>${nb(pct, 1)} %</small>`,
+     l1: "Références produit en évolution", l2: `vendues au-dessus de leur référence sur leurs semaines d'exposition`},
+  ];
+  document.getElementById("kpis").innerHTML = cartes.map(c => `<div class="kpi">
+    <div class="kpi-titre">${c.t}</div><div class="kpi-periode">${per}</div>
+    <div class="carte"><div class="val">${c.v}</div><div class="l1">${c.l1}</div><div class="l2">${c.l2}</div></div>
+  </div>`).join("");
+}
+
+// ---------- Bloc 2 : tableau par emplacement, triable ----------
+const COLONNES = [
+  {cle: "libelle", titre: "Écran", num: false},
+  {cle: "nb_campagnes", titre: "Campagnes", num: true},
+  {cle: "gain_moyen", titre: "Gain moyen", num: true},
+  {cle: "ca_additionnel", titre: "CA additionnel", num: true},
+  {cle: "rentabilite", titre: "Rentabilité", num: true},
+];
+let tri = {cle: "ca_additionnel", desc: true}, periodeCourante = null;
+function blocTableau(p) {
+  periodeCourante = p;
+  document.getElementById("entetes").innerHTML = COLONNES.map(c =>
+    `<th class="${c.num ? "num" : ""} ${tri.cle === c.cle ? "actif" : ""}" data-cle="${c.cle}">${c.titre}` +
+    (tri.cle === c.cle ? `<span class="fleche">${tri.desc ? "↓" : "↑"}</span>` : "") + "</th>").join("");
+  document.querySelectorAll("#entetes th").forEach(th => th.addEventListener("click", () => {
+    const cle = th.dataset.cle;
+    tri = {cle, desc: tri.cle === cle ? !tri.desc : cle !== "libelle"};
+    blocTableau(periodeCourante);
+  }));
+  const lignes = [...p.emplacements].sort((a, b) => {
+    const va = a[tri.cle] ?? -Infinity, vb = b[tri.cle] ?? -Infinity;
+    const r = typeof va === "string" ? va.localeCompare(vb, "fr") : va - vb;
+    return tri.desc ? -r : r;
+  });
+  const maxGain = Math.max(1, ...p.emplacements.map(e => e.gain_moyen ?? 0));
+  document.getElementById("lignes").innerHTML = lignes.map(e => {
+    const largeur = e.gain_moyen === null ? 0 : Math.max(0, e.gain_moyen) / maxGain * 100;
+    const badge = e.rentabilite === null ? "—"
+      : `<span class="badge ${e.rentabilite >= 1 ? "b-ok" : "b-ko"}">× ${nb(e.rentabilite, 1)}</span>`;
+    return `<tr title="${e.nb_produits} produits · ${e.nb_semaines_produit} semaines-produit · occupation ${e.occupation} % · CA des semaines diffusées ${euros(e.ca_ttc)}">
+      <td class="ecran"><b><span class="pastille" style="background:${D.couleurs[e.id] || D.couleur_autres}"></span>${e.id}</b><span>${e.libelle}</span></td>
+      <td class="num">${e.nb_campagnes}</td>
+      <td class="num"><div class="gain"><div class="piste"><i style="width:${largeur}%"></i></div><b>${signe(e.gain_moyen, " %")}</b></div></td>
+      <td class="num"><b>${signe(e.ca_additionnel, " €")}</b></td>
+      <td class="num">${badge}</td>
+    </tr>`;
+  }).join("");
+}
+
+// ---------- Bloc 3 : CA additionnel mois par mois, barres empilées par écran ----------
+function etapeAxe(maxV) {
+  const e = [100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000].find(e => maxV / e <= 5) || 100000;
+  return {etape: e, max: Math.ceil(maxV / e) * e || e};
+}
+function blocMois(p) {
+  const svg = document.getElementById("g-mois");
+  svg.innerHTML = "";
+  const W = 1180, H = 360, M = {haut: 26, droite: 8, bas: 30, gauche: 64};
+  const series = D.ordre_series;   // écrans en couleur + "AUTRES"
+  const mois = p.mois.map(m => {
+    const val = {};
+    for (const [id, v] of Object.entries(m.valeurs)) {
+      const cle = D.couleurs[id] ? id : "AUTRES";
+      val[cle] = (val[cle] || 0) + v;
+    }
+    const pos = series.reduce((a, s) => a + Math.max(0, val[s] || 0), 0);
+    const neg = series.reduce((a, s) => a + Math.min(0, val[s] || 0), 0);
+    return {...m, val, pos, neg, total: pos + neg};
+  });
+  const maxV = Math.max(1, ...mois.map(m => m.pos)), minV = Math.min(0, ...mois.map(m => m.neg));
+  const ax = etapeAxe(maxV - minV);
+  // Petits gains négatifs : on descend juste ce qu'il faut sous zéro, sans graduation vide
+  const bas = minV < 0 ? minV * 1.2 : 0;
+  const haut = Math.ceil(maxV / ax.etape) * ax.etape;
+  const ph = H - M.haut - M.bas, pw = W - M.gauche - M.droite;
+  const y = v => M.haut + ph * (haut - v) / (haut - bas);
+  for (let v = Math.ceil(bas / ax.etape) * ax.etape + 0; v <= haut; v += ax.etape) {   // « + 0 » : pas de « -0 »
+    el(svg, "line", {x1: M.gauche, x2: W - M.droite, y1: y(v), y2: y(v), stroke: v === 0 ? "#c9ccd3" : "var(--grille)"});
+    el(svg, "text", {x: M.gauche - 8, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--gris)"}).textContent = nb(v) + " €";
+  }
+  const pas = pw / mois.length, larg = Math.min(pas * 0.62, 66);
+  const info = document.getElementById("info-mois");
+  let survol = null;
+  mois.forEach((m, i) => {
+    const x = M.gauche + i * pas + (pas - larg) / 2;
+    let haut0 = 0, bas0 = 0;
+    const presentes = series.filter(s => Math.abs(m.val[s] || 0) >= 0.5);
+    presentes.forEach((s, j) => {
+      const v = m.val[s];
+      const coul = s === "AUTRES" ? D.couleur_autres : D.couleurs[s];
+      let y0, y1;
+      if (v >= 0) { y0 = y(haut0 + v); y1 = y(haut0); haut0 += v; } else { y0 = y(bas0); y1 = y(bas0 + v); bas0 += v; }
+      el(svg, "rect", {x, y: y0, width: larg, height: Math.max(0, y1 - y0 - (j < presentes.length - 1 ? 2 : 0)),
+                       fill: coul, rx: 2});   // 2 px de fond entre deux segments
+    });
+    el(svg, "text", {x: x + larg / 2, y: y(m.pos) - 7, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700,
+                     fill: "#2b3240"}).textContent = nb(Math.round(m.total)) + " €";
+    const nomMois = date(m.mois + "-01").toLocaleDateString("fr-FR", {month: "short"}) + (m.partiel ? "*" : "");
+    el(svg, "text", {x: x + larg / 2, y: H - 10, "text-anchor": "middle", "font-size": 11.5, fill: "var(--gris)"}).textContent = nomMois;
+    const zone = el(svg, "rect", {x: M.gauche + i * pas, y: M.haut, width: pas, height: ph, fill: "transparent"});
+    zone.addEventListener("mouseenter", () => {
+      if (survol) survol.remove();
+      survol = el(svg, "rect", {x: x - 3, y: M.haut, width: larg + 6, height: ph, fill: "#1f2430", "fill-opacity": .05,
+                                "pointer-events": "none"});
+      const lib = date(m.mois + "-01").toLocaleDateString("fr-FR", {month: "long", year: "numeric"});
+      const detail = Object.entries(m.valeurs).filter(([, v]) => Math.abs(v) >= 0.5).sort((a, b) => b[1] - a[1])
+        .map(([id, v]) => `<span class="pastille" style="background:${D.couleurs[id] || D.couleur_autres}"></span>${id} ${signe(v, " €")}`);
+      info.innerHTML = `<b>${lib.charAt(0).toUpperCase() + lib.slice(1)}</b>${m.partiel ? " (mois incomplet)" : ""} · ` +
+        `CA additionnel ${signe(m.total, " €")}<br>` + (detail.length ? detail.join(" &nbsp; ") : "aucune diffusion");
+    });
+  });
+  document.getElementById("legende").innerHTML = series.map(s =>
+    `<span><span class="pastille" style="background:${s === "AUTRES" ? D.couleur_autres : D.couleurs[s]}"></span>` +
+    `${s === "AUTRES" ? "Autres écrans" : s}</span>`).join("");
+  document.getElementById("note-mois").textContent = mois.some(m => m.partiel)
+    ? "* mois incomplet : la période commence ou se termine en cours de mois." : "";
+}
+
+// ---------- Méthode ----------
+function blocMethode(p) {
+  const K = p.kpi;
+  document.getElementById("methode").innerHTML = [
+    "<b>Référence sans écran</b> : demande de la même période l'année précédente (lissée sur 3 semaines), recalée sur le niveau " +
+    "des 4 semaines précédant la diffusion. <b>CA de référence</b> = référence × prix pratiqué la semaine.",
+    `<b>Semaines en rupture exclues</b> des évolutions et des gains (${K.nb_semaines_rupture_exclues} semaines-produit sur cette période).`,
+    "<b>Produit sur deux écrans la même semaine</b> (TG + vitrine) : compté une fois dans le global, gain partagé à parts égales entre les écrans.",
+    `<b>Rentabilité</b> = CA additionnel ÷ (semaines-produit × ${nb(K.cout_semaine)} €). Ce coût est une <b>hypothèse</b> : aucun tarif n'existe dans les données.`,
+    "<b>Promo</b> : toutes les semaines diffusées sont aussi en promo (diffusions simulées sur les semaines promo). " +
+    "Les gains mesurent l'effet cumulé promo + écran, pas l'effet de l'écran seul. " +
+    "Les 5 catégories sans tête de gondole ont des promos sans écran : c'est la piste pour séparer les deux effets.",
+  ].map(t => `<li>${t}</li>`).join("");
+}
+
+function afficher(p) { blocKpi(p); blocTableau(p); blocMois(p); blocMethode(p); }
+afficher(D.periodes.find(p => p.defaut) || D.periodes[0]);
+</script>
+</body>
+</html>
