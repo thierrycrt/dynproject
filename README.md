@@ -20,10 +20,11 @@ python scripts/build_star.py                              # 1. brut -> schéma e
 python scripts/ventes_produit.py --produit PARA0013 --ouvrir   # 2. fiche d'un produit
 python scripts/fiche_emplacement.py --emplacement TG10 --ouvrir # 3. fiche d'une tête de gondole
 python scripts/ventes_tgs.py --ouvrir                     # 4. tout le parc d'écrans sur une page
+python scripts/predic_ventes.py                           # 5. prévision de la demande des 4 prochaines semaines
 pytest                                                    # tests
 ```
 
-Chaque script affiche son aide avec `-h`. Les pages HTML sont écrites dans `out/`.
+Chaque script affiche son aide avec `-h`. Les pages HTML sont écrites dans `out/`, les prévisions dans `out/prevision/`.
 Pour regénérer les données brutes v2 : `python simulation/generer_donnees_v2.py` (résultat identique à chaque fois).
 
 ## Organisation
@@ -44,6 +45,7 @@ src/dynproject/         le moteur (aucun affichage, que des fonctions)
   emplacement.py          indicateurs d'une TG (réutilise produit.py)
   parc.py                 indicateurs du parc (réutilise emplacement.py)
   pages.py                résultats -> pages HTML (aucun calcul)
+  prevision.py            prévision de la demande (variables, découpage, modèle, évaluation)
   templates/              mise en page + JavaScript des 3 pages
 scripts/                points d'entrée en ligne de commande
 tests/                  tests automatiques

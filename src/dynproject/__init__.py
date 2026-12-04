@@ -11,5 +11,6 @@ Les modules, du plus bas niveau au plus haut (chacun n'utilise que ceux du dessu
   emplacement  indicateurs d'une TG / la vitrine -> page fiche emplacement
   parc         indicateurs de tout le parc       -> page ventes_TGs
   pages        transforme les résultats en pages HTML (aucun calcul)
+  prevision    prévision de la demande des 4 prochaines semaines (scikit-learn)
 """
 __version__ = "2.0.0"

@@ -2,10 +2,10 @@
 # Installation : pip install -r requirements.txt
 pandas>=2.2
 numpy>=1.26
+scikit-learn>=1.5   # prévision de la demande (scripts/predic_ventes.py)
 pytest>=8
 
 # Étapes suivantes : à décommenter quand le code qui les utilise sera ajouté
 # streamlit>=1.40      # interface (app/)
-# scikit-learn>=1.5    # prévision des ventes
 # xgboost>=2.1
 # mlflow>=2.17
