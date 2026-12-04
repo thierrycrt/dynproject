@@ -19,8 +19,10 @@ from pathlib import Path
 import pandas as pd
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-# Dossier des templates : <projet>/templates, le script étant dans <projet>/scripts
-DOSSIER_TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
+# Dossier des templates : <projet>/src/dynproject/templates,
+# le script étant dans <projet>/scripts
+RACINE_PROJET = Path(__file__).resolve().parent.parent
+DOSSIER_TEMPLATES = RACINE_PROJET / "src" / "dynproject" / "templates"
 
 # Couleurs selon le niveau de risque (mêmes seuils que risque_rupture.py)
 COULEURS = {"probable": "#d9534f", "à surveiller": "#f0a33a", "faible": "#3fb6a8"}
