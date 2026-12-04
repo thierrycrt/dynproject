@@ -7,7 +7,7 @@ name = "dynproject"
 version = "2.0.0"
 description = "Dynamics : ventes de parapharmacie, stocks et effet des diffusions sur écrans en magasin"
 requires-python = ">=3.10"
-dependencies = ["pandas>=2.2", "numpy>=1.26"]
+dependencies = ["pandas>=2.2", "numpy>=1.26", "jinja2>=3.1"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
@@ -16,7 +16,7 @@ dev = ["pytest>=8"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-dynproject = ["templates/*.html"]
+dynproject = ["templates/*.j2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

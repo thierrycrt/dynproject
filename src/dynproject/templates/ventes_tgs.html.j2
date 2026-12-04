@@ -106,7 +106,7 @@
 </div>
 
 <script>
-const D = __DONNEES__;
+const D = {{ donnees | tojson }};
 const NS = "http://www.w3.org/2000/svg";
 const date = s => new Date(s + "T00:00:00");
 const fmtCourt = s => date(s).toLocaleDateString("fr-FR", {day: "2-digit", month: "2-digit", year: "numeric"}).replaceAll("/", "-");
