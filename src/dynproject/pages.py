@@ -1,16 +1,26 @@
 """Transforme les résultats des calculs en pages HTML autonomes (aucun calcul ici).
 
-Principe commun aux 3 pages : un modèle HTML (templates/*.html) contient la mise en page et le
-JavaScript qui dessine les graphiques. Python prépare un dictionnaire de données, le convertit en
-JSON et le colle à la place du repère __DONNEES__. La page obtenue s'ouvre dans n'importe quel
-navigateur, sans serveur ni bibliothèque à installer.
+Principe commun aux 3 pages : un modèle Jinja2 (templates/*.html.j2) contient la mise en page et
+le JavaScript qui dessine les graphiques. Python prépare un dictionnaire de données ; Jinja2 le
+convertit en JSON à l'endroit marqué {{ donnees | tojson }}. La page obtenue s'ouvre dans
+n'importe quel navigateur, sans serveur ni bibliothèque à installer.
 """
-import json
 from pathlib import Path
 
 import pandas as pd
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
 DOSSIER_TEMPLATES = Path(__file__).parent / "templates"
+
+# Un seul environnement Jinja2 pour tout le module (il garde les modèles compilés en cache).
+ENV = Environment(
+    loader=FileSystemLoader(DOSSIER_TEMPLATES),
+    autoescape=select_autoescape(["html", "j2"]),  # échappe < > & dans les {{ }} texte
+    undefined=StrictUndefined,                     # variable absente -> erreur, pas un trou silencieux
+    keep_trailing_newline=True,                    # garde le saut de ligne final du modèle
+)
+# tojson trie les clés par défaut : on garde l'ordre construit en Python (ordre des couleurs, des séries)
+ENV.policies["json.dumps_kwargs"] = {"sort_keys": False, "ensure_ascii": False}
 
 # Palette catégorielle vérifiée pour le daltonisme ; ordre fixe, jamais recyclée.
 PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -29,10 +39,10 @@ def _jour(d) -> str:
 
 
 def _ecrire(modele: str, donnees: dict, chemin: Path) -> Path:
-    html = (DOSSIER_TEMPLATES / modele).read_text(encoding="utf-8")
+    html = ENV.get_template(modele).render(donnees=donnees)
     chemin = Path(chemin)
     chemin.parent.mkdir(parents=True, exist_ok=True)
-    chemin.write_text(html.replace("__DONNEES__", json.dumps(donnees, ensure_ascii=False)), encoding="utf-8")
+    chemin.write_text(html, encoding="utf-8")
     return chemin
 
 
@@ -58,7 +68,7 @@ def page_produit(fiche: dict, chemin: Path) -> Path:
                         "vitrine": r["type_emplacement"] == "Vitrine"}
                        for _, r in fiche["diffusions"].iterrows()],
     }
-    return _ecrire("fiche_produit.html", donnees, chemin)
+    return _ecrire("fiche_produit.html.j2", donnees, chemin)
 
 
 # ---------- Fiche emplacement ----------
@@ -95,7 +105,7 @@ def page_emplacement(fiche: dict, chemin: Path) -> Path:
              "promo": bool(r["promo"]), "rupture": bool(r["rupture"]), "ailleurs": bool(r["aussi_ailleurs"])}
             for _, r in diff.iterrows()],
     }
-    return _ecrire("fiche_emplacement.html", donnees, chemin)
+    return _ecrire("fiche_emplacement.html.j2", donnees, chemin)
 
 
 # ---------- Tout le parc ----------
@@ -127,4 +137,4 @@ def page_parc(perfs: list, chemin: Path, periode_defaut: int = 52) -> Path:
         })
     donnees = {"periodes": periodes, "couleurs": dict(zip(top, PALETTE)), "couleur_autres": COULEUR_AUTRES,
                "ordre_series": top + ["AUTRES"]}
-    return _ecrire("ventes_tgs.html", donnees, chemin)
+    return _ecrire("ventes_tgs.html.j2", donnees, chemin)

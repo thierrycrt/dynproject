@@ -44,7 +44,7 @@ src/dynproject/         le moteur (aucun affichage, que des fonctions)
   emplacement.py          indicateurs d'une TG (réutilise produit.py)
   parc.py                 indicateurs du parc (réutilise emplacement.py)
   pages.py                résultats -> pages HTML (aucun calcul)
-  templates/              mise en page + JavaScript des 3 pages
+  templates/              modèles Jinja2 (*.html.j2) : mise en page + JavaScript des pages
 scripts/                points d'entrée en ligne de commande
 tests/                  tests automatiques
 docs/                   cahier des charges de l'interface
