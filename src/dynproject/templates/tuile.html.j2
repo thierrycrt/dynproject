@@ -1,0 +1,69 @@
+{#
+  Template générique de tuile de page d'accueil.
+
+  Variable attendue : « tuile », un dictionnaire :
+    titre       : texte du titre
+    sous_titre  : (facultatif) petite ligne grise sous le titre
+    lignes      : liste de dictionnaires, une entrée par ligne :
+                    libelle, valeur        (obligatoires)
+                    detail, unite, couleur, infobulle  (facultatifs)
+    legende     : (facultatif) liste de { libelle, couleur }
+#}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>{{ tuile.titre }}</title>
+<style>
+  body { background:#f4f6f8; font-family:"Segoe UI", "Open Sans", Arial, sans-serif; padding:24px; }
+  .tuile { width:300px; background:#fff; border:1px solid #dfe3e8; border-radius:6px;
+           box-shadow:0 1px 3px rgba(0,0,0,.06); padding:14px 18px 8px; }
+  .tuile h2 { margin:0; font-size:20px; font-weight:600; color:#2f3e4e; }
+  .sous-titre { font-size:12px; color:#8a96a3; margin:2px 0 8px; }
+  .tuile ul { list-style:none; margin:0; padding:0; }
+  .ligne { display:flex; align-items:center; gap:10px; padding:9px 0;
+           border-bottom:1px solid #eef1f4; cursor:default; }
+  .ligne:last-child { border-bottom:none; }
+  .pastille { width:8px; height:8px; border-radius:50%; flex:none; }
+  .libelle { flex:1; font-size:14px; color:#2f3e4e; line-height:1.2; }
+  .libelle small { display:block; font-size:11px; color:#8a96a3; }
+  .valeur { font-size:15px; font-weight:600; color:#3fb6a8; }
+  .valeur small { font-size:11px; font-weight:400; }
+  .legende { display:flex; gap:12px; font-size:11px; color:#8a96a3; padding:8px 0 4px;
+             border-top:1px solid #eef1f4; }
+  .legende i { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:4px; }
+</style>
+</head>
+<body>
+  <div class="tuile">
+    <h2>{{ tuile.titre }}</h2>
+    {% if tuile.sous_titre %}
+    <div class="sous-titre">{{ tuile.sous_titre }}</div>
+    {% endif %}
+
+    <ul>
+    {% for l in tuile.lignes %}
+      <li class="ligne"{% if l.infobulle %} title="{{ l.infobulle }}"{% endif %}>
+        {% if l.couleur %}<span class="pastille" style="background:{{ l.couleur }}"></span>{% endif %}
+        <span class="libelle">{{ l.libelle }}
+          {% if l.detail %}<small>{{ l.detail }}</small>{% endif %}
+        </span>
+        <span class="valeur"{% if l.couleur %} style="color:{{ l.couleur }}"{% endif %}>
+          {{ l.valeur }}{% if l.unite %}<small> {{ l.unite }}</small>{% endif %}
+        </span>
+      </li>
+    {% else %}
+      <li class="ligne"><span class="libelle">Aucune donnée</span></li>
+    {% endfor %}
+    </ul>
+
+    {% if tuile.legende %}
+    <div class="legende">
+      {% for item in tuile.legende %}
+      <span><i style="background:{{ item.couleur }}"></i>{{ item.libelle }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</body>
+</html>

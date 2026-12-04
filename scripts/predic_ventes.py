@@ -1,0 +1,152 @@
+"""Prévision de la demande des 4 prochaines semaines, pour chaque produit, expliquée étape par étape.
+
+Le script affiche ce qu'il fait à chaque étape, puis écrit dans out/prevision/ :
+  evaluation.csv             erreur de chaque méthode, par horizon, sur les 52 dernières semaines
+  evaluation_categories.csv  erreur du modèle par catégorie
+  importance_variables.csv   quelles variables le modèle utilise le plus
+  previsions.csv             la demande prévue des 4 semaines qui suivent les données
+
+Usage :
+  python scripts/predic_ventes.py
+  python scripts/predic_ventes.py --semaines-test 26        (évaluer sur les 26 dernières semaines)
+  python scripts/predic_ventes.py --rapide                  (sans le calcul d'importance des variables)
+"""
+import argparse
+import sys
+from pathlib import Path
+
+try:
+    import dynproject  # noqa: F401
+except ModuleNotFoundError:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+import pandas as pd
+from sklearn.inspection import permutation_importance
+
+from dynproject import config, prevision
+from dynproject.chargement import charger_etoile, ecrire_csv
+from dynproject.diffusions import SEMAINE
+
+
+def etape(n: int, titre: str) -> None:
+    print(f"\n{'=' * 78}\nÉTAPE {n} — {titre}\n{'=' * 78}")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--semaines-test", type=int, default=52, help="semaines gardées pour le test (défaut : 52)")
+    p.add_argument("--rapide", action="store_true", help="ne calcule pas l'importance des variables")
+    args = p.parse_args()
+    sortie = config.DOSSIER_OUT / "prevision"
+    pd.set_option("display.width", 200)
+
+    # ------------------------------------------------------------------------------------------------
+    etape(1, "Charger les données")
+    etoile = charger_etoile()
+    v = etoile.ventes
+    print(f"{len(v):,} lignes (produit x semaine) · {v['code_produit'].nunique()} produits · "
+          f"du {v['semaine'].min().date()} au {v['semaine'].max().date()}")
+    print("On prévoit la colonne `demande` et non `qte_vendue` : pendant une rupture, les ventes sont")
+    print("plafonnées par le stock, alors que c'est le besoin des clients qu'il faut prévoir pour commander.")
+
+    # ------------------------------------------------------------------------------------------------
+    etape(2, "Construire la table d'apprentissage")
+    x = prevision.table_apprentissage(etoile)
+    print(f"Une ligne = (produit, semaine d'origine t, horizon h) ; la cible = la demande en t + h, h = 1 à 4.")
+    print(f"{len(x):,} lignes. Les 56 premières semaines de chaque produit sont écartées : il faut un an")
+    print("d'historique pour calculer les variables « l'an dernier ».")
+    print("\nVariables d'entrée (toutes connues à la fin de la semaine t, sauf la promo planifiée) :")
+    for nom, sens in prevision.VARIABLES.items():
+        print(f"  {nom:18} {sens}")
+
+    # ------------------------------------------------------------------------------------------------
+    etape(3, "Découper dans le temps (jamais au hasard)")
+    debut_test = v["semaine"].max() - (args.semaines_test - 1) * SEMAINE
+    app, test = prevision.decouper(x, debut_test)
+    print(f"Apprentissage : cibles du {app['semaine_cible'].min().date()} au {app['semaine_cible'].max().date()} "
+          f"({len(app):,} lignes)")
+    print(f"Test          : cibles du {test['semaine_cible'].min().date()} au {test['semaine_cible'].max().date()} "
+          f"({len(test):,} lignes)")
+    print("Le modèle n'a jamais vu les semaines de test : c'est la situation réelle, où l'on prévoit l'inconnu.")
+
+    # ------------------------------------------------------------------------------------------------
+    etape(4, "Entraîner le modèle")
+    print("Modèle : gradient boosting d'arbres (HistGradientBoostingRegressor de scikit-learn, même famille")
+    print("que XGBoost). Des centaines de petits arbres de décision sont ajoutés un par un, chacun corrigeant")
+    print("les erreurs des précédents. Perte « poisson » : adaptée à des comptages d'unités vendues.")
+    m = prevision.modele()
+    m.fit(prevision.matrice(app), app["cible"])
+    print(f"Entraîné : {m.n_iter_} arbres.")
+
+    # ------------------------------------------------------------------------------------------------
+    etape(5, "Comparer aux méthodes simples sur la période de test")
+    print("Un modèle ne vaut quelque chose que s'il fait mieux que des règles simples :")
+    print("  naïf                   = la demande de la dernière semaine connue")
+    print("  moyenne 4 semaines     = la moyenne des 4 dernières semaines")
+    print("  naïf saisonnier recalé = la règle de reference.py (l'an dernier x tendance)")
+    print("Mesures : MAE = erreur moyenne en unités ; WAPE = erreur totale / volume total ; biais = sur- ou sous-estimation.")
+    previsions_test = {**prevision.references(test),
+                       "modèle": pd.Series(m.predict(prevision.matrice(test)), index=test.index)}
+    evaluation = prevision.evaluer(test, previsions_test).round(2)
+    tableau = evaluation.pivot(index="methode", columns="horizon", values="WAPE_%")
+    tableau = tableau[[1, 2, 3, 4, "tous"]].sort_values("tous", ascending=False)
+    print("\nWAPE (%) par horizon — plus c'est bas, mieux c'est :")
+    print(tableau.to_string(float_format=lambda f: f"{f:5.1f}"))
+    meilleure_ref = tableau.drop(index="modèle")["tous"].min()
+    gain = (1 - tableau.loc["modèle", "tous"] / meilleure_ref) * 100
+    biais = evaluation.query("methode == 'modèle' and horizon == 'tous'")["biais_%"].iat[0]
+    print(f"\nLe modèle réduit l'erreur de {gain:.0f} % par rapport à la meilleure méthode simple "
+          f"(biais {biais:+.1f} %).")
+
+    par_cat = (test.assign(prev=previsions_test["modèle"])
+               .groupby("categorie", observed=True)
+               .apply(lambda d: pd.Series(prevision.mesures(d["cible"], d["prev"])), include_groups=False)
+               .round(1).sort_values("WAPE_%"))
+    print("\nErreur du modèle par catégorie (tous horizons) :")
+    print(par_cat.to_string())
+
+    # ------------------------------------------------------------------------------------------------
+    if not args.rapide:
+        etape(6, "Comprendre ce que le modèle utilise (importance par permutation)")
+        print("On mélange une variable au hasard et on regarde de combien l'erreur augmente :")
+        print("plus elle augmente, plus le modèle s'appuyait sur cette variable.")
+        echantillon = test.sample(min(15000, len(test)), random_state=0)
+        imp = permutation_importance(m, prevision.matrice(echantillon), echantillon["cible"],
+                                     scoring="neg_mean_absolute_error", n_repeats=3, random_state=0)
+        importance = (pd.DataFrame({"variable": list(prevision.VARIABLES),
+                                    "hausse_MAE": imp.importances_mean})
+                      .sort_values("hausse_MAE", ascending=False).round(3))
+        for _, r in importance.head(8).iterrows():
+            print(f"  {r['variable']:18} +{r['hausse_MAE']:.2f} unité d'erreur si on la mélange")
+        ecrire_csv(importance, sortie / "importance_variables.csv")
+
+    # ------------------------------------------------------------------------------------------------
+    etape(7, "Prévoir les 4 prochaines semaines")
+    print("On ré-entraîne sur TOUT l'historique connu (y compris les semaines de test), puis on part de la")
+    print("dernière semaine des données. Hypothèse : aucune promo n'est prévue (elle n'est pas dans les données).")
+    connues = x[x["cible"].notna()]
+    m_final = prevision.modele().fit(prevision.matrice(connues), connues["cible"])
+    futur = prevision.lignes_futures(x)
+    futur["prevision"] = m_final.predict(prevision.matrice(futur))
+    resultat = (futur.merge(etoile.produits[["code_produit", "libelle"]], on="code_produit")
+                [["code_produit", "libelle", "categorie", "horizon", "semaine_cible", "d_0", "moy_4", "prevision"]]
+                .rename(columns={"d_0": "demande_derniere_semaine", "moy_4": "moyenne_4_semaines"})
+                .sort_values(["code_produit", "horizon"]))
+    resultat["prevision"] = resultat["prevision"].round(1)
+    print(f"Semaines prévues : {', '.join(str(d.date()) for d in sorted(resultat['semaine_cible'].unique()))}")
+    total = resultat.groupby("semaine_cible")["prevision"].sum().round()
+    print("Demande totale prévue (200 produits) : " + " · ".join(f"{d.date()} : {q:,.0f}" for d, q in total.items()))
+    print("\nExemple, 3 produits :")
+    exemple = resultat[resultat["code_produit"].isin(["PARA0013", "PARA0031", "PARA0081"])]
+    print(exemple.pivot_table(index=["code_produit", "libelle"], columns="horizon", values="prevision")
+          .to_string(float_format=lambda f: f"{f:6.1f}"))
+
+    # ------------------------------------------------------------------------------------------------
+    ecrire_csv(evaluation, sortie / "evaluation.csv")
+    ecrire_csv(par_cat.reset_index(), sortie / "evaluation_categories.csv")
+    ecrire_csv(resultat, sortie / "previsions.csv")
+    print(f"\nFichiers écrits dans {sortie}")
+
+
+if __name__ == "__main__":
+    main()
