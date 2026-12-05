@@ -1,10 +1,16 @@
 """Transforme les résultats des calculs en pages HTML autonomes (aucun calcul ici).
 
+La tuile « Couverture produits à risque » (page_tuile) suit le même principe avec le modèle
+templates/tuile.html.j2, qui reçoit la variable « tuile » au lieu de « donnees ».
+
 Principe commun aux 3 pages : un modèle Jinja2 (templates/*.html.j2) contient la mise en page et
 le JavaScript qui dessine les graphiques. Python prépare un dictionnaire de données ; Jinja2 le
 convertit en JSON à l'endroit marqué {{ donnees | tojson }}. La page obtenue s'ouvre dans
 n'importe quel navigateur, sans serveur ni bibliothèque à installer.
 """
+import os
+import webbrowser
+from contextlib import contextmanager
 from pathlib import Path
 
 import pandas as pd
@@ -34,8 +40,43 @@ def _num(x, dec=None):
     return round(float(x), dec) if dec is not None else float(x)
 
 
+# Couleur d'un niveau de risque de rupture (mêmes niveaux que rupture.niveau_risque)
+COULEURS_RISQUE = {"probable": "#d9534f", "à surveiller": "#f0a33a", "faible": "#3fb6a8"}
+
+
 def _jour(d) -> str:
     return pd.Timestamp(d).strftime("%Y-%m-%d")
+
+
+@contextmanager
+def _sorties_muettes():
+    """Redirige temporairement la sortie standard et la sortie d'erreur vers /dev/null.
+
+    Le navigateur lancé pendant ce temps hérite de ces sorties « muettes » et les garde :
+    ses journaux internes (ex. Chrome : « Device registration failed ») n'arrivent plus
+    dans le terminal. Les messages du script, eux, s'affichent normalement après.
+    """
+    vide = os.open(os.devnull, os.O_WRONLY)
+    sauvegardes = [os.dup(1), os.dup(2)]
+    try:
+        os.dup2(vide, 1)
+        os.dup2(vide, 2)
+        yield
+    finally:
+        os.dup2(sauvegardes[0], 1)
+        os.dup2(sauvegardes[1], 2)
+        for fd in sauvegardes + [vide]:
+            os.close(fd)
+
+
+def ouvrir(chemin: Path) -> bool:
+    """Ouvre une page dans le navigateur par défaut, sans que celui-ci écrive dans le terminal."""
+    url = Path(chemin).resolve().as_uri()
+    with _sorties_muettes():
+        ok = webbrowser.open(url)
+    if not ok:
+        print(f"Navigateur introuvable : ouvrez {url}")
+    return ok
 
 
 def _ecrire(modele: str, donnees: dict, chemin: Path) -> Path:
@@ -138,3 +179,36 @@ def page_parc(perfs: list, chemin: Path, periode_defaut: int = 52) -> Path:
     donnees = {"periodes": periodes, "couleurs": dict(zip(top, PALETTE)), "couleur_autres": COULEUR_AUTRES,
                "ordre_series": top + ["AUTRES"]}
     return _ecrire("ventes_tgs.html.j2", donnees, chemin)
+
+
+# ---------- Tuile « Couverture produits à risque » ----------
+def page_tuile(selection: pd.DataFrame, chemin: Path, horizon: int, compteurs: dict) -> Path:
+    """selection = rupture.selection_tuile(...) ; compteurs = les tuiles de rupture.calculer_risques(...)."""
+    lignes = []
+    for _, p in selection.iterrows():
+        proba = int(p[f"proba_rupture_{horizon}j"] * 100)     # tronqué : 99,5 % -> 99 %
+        jours = p["couverture_jours"]
+        lignes.append({
+            "libelle": p["libelle"],
+            "detail": f"{p['code_produit']} · {proba} %",
+            "valeur": "0" if pd.isna(jours) or jours < 1 else f"{jours:.0f}",
+            "unite": "j",
+            "couleur": COULEURS_RISQUE[p[f"risque_{horizon}j"]],
+            "infobulle": (f"Stock {p['stock_actuel']} · en-cours {p['en_cours_fournisseur']} · "
+                          f"risque {proba} % à {horizon} j"),
+        })
+    date_calcul = pd.Timestamp(compteurs["date_calcul"]).strftime("%d/%m/%Y")
+    tuile = {
+        "titre": "Couverture produits à risque",
+        "sous_titre": (f"Jours de stock restants · risque à {horizon} j · calcul du {date_calcul} · "
+                       f"{compteurs[f'rupture_probable_{horizon}j']} probable(s), "
+                       f"{compteurs[f'a_surveiller_{horizon}j']} à surveiller · "
+                       f"{compteurs['ruptures_actuelles']} déjà en rupture (non affichés)"),
+        "lignes": lignes,
+        "legende": [{"libelle": niveau, "couleur": c} for niveau, c in COULEURS_RISQUE.items()],
+    }
+    html = ENV.get_template("tuile.html.j2").render(tuile=tuile)
+    chemin = Path(chemin)
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    chemin.write_text(html, encoding="utf-8")
+    return chemin

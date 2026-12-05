@@ -1,57 +1,57 @@
-"""
-backtest_rupture.py
-===================
-Vérifie la fiabilité de risque_rupture.py : on se replace à des dates passées,
-on calcule les probabilités avec les seules données connues à cette date,
-puis on compare avec les ruptures réellement observées ensuite.
+"""Vérifie la fiabilité du risque de rupture (src/dynproject/rupture.py).
 
-Lecture : dans chaque tranche de probabilité, « p_moy » (prédit) doit être
-proche de « taux_reel » (observé). L'AUC mesure la capacité à CLASSER les
-produits du plus au moins risqué (0,5 = hasard, 1 = parfait).
+On se replace à des dates passées, on calcule les probabilités avec les seules données connues
+à cette date, puis on compare avec les ruptures réellement observées ensuite. Comme dans le calcul
+réel, les produits déjà en rupture à la date de calcul sont exclus.
 
-Usage : python backtest_rupture.py historique_parapharmacie_5ans.csv
+Lecture : dans chaque tranche de probabilité, « p_moy » (prédit) doit être proche de « taux_reel »
+(observé). L'AUC mesure la capacité à CLASSER les produits du plus au moins risqué
+(0,5 = hasard, 1 = parfait).
+
+Usage :
+  python scripts/backtest_rupture.py
+  python scripts/backtest_rupture.py --simulations 500
 """
+import argparse
 import sys
+from pathlib import Path
 
-import numpy as np
+try:
+    import dynproject  # noqa: F401
+except ModuleNotFoundError:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
 import pandas as pd
 
-import risque_rupture as rr
+from dynproject import rupture
+from dynproject.chargement import charger_etoile
 
 
-def auc(y, p):
+def auc(y, p) -> float:
     """AUC sans dépendance externe (statistique de Mann-Whitney)."""
     rangs = pd.Series(p).rank().to_numpy()
-    n1 = y.sum(); n0 = len(y) - n1
+    n1 = y.sum()
+    n0 = len(y) - n1
     return (rangs[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0)
 
 
-def main(fichier, simulations=1000):
-    full = rr.charger(fichier)
-    rng = np.random.default_rng(1)
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--simulations", type=int, default=1000, help="scénarios simulés par produit (défaut : 1000)")
+    args = p.parse_args()
+
+    tout = rupture.charger_donnees(charger_etoile())
+    ventes = tout.ventes
+    dates = pd.date_range("2023-03-06", ventes["semaine"].max() - pd.Timedelta(days=60), freq="13W-MON")
     lignes = []
-    dates = pd.date_range("2023-03-06", full["semaine"].max() - pd.Timedelta(days=60), freq="13W-MON")
-    for d in dates:
-        df = full[full["semaine"] < d]                      # ce qu'on savait à la date d
-        idx = rr.indices_saisonniers(df)
-        params = rr.parametres_demande(df, idx)
-        fiab = rr.fiabilite_fournisseurs(df, d)
-        ouvertes = rr.commandes_ouvertes(df, d)
-        regles = rr.politique_reappro(df)
-        etat = df[df["semaine"] == df["semaine"].max()].set_index("code_produit")
-        futur = full[full["semaine"] >= d]
-        for code, e in etat.iterrows():
-            r = regles.loc[code]
-            pr, _ = rr.simuler_produit(
-                e["stock_fin"], params[code], ouvertes[ouvertes["code_produit"] == code],
-                fiab.get(e["fournisseur"], {"taux_perte": 0.0, "retards": np.array([0])}),
-                d, idx, simulations, rng,
-                regle=(r["couv_commande"], r["couv_cible"]),
-                delai_j=int(e["delai_standard_sem"]) * 7, colis=int(e["conditionnement"]))
-            f = futur[futur["code_produit"] == code]
-            for h in rr.HORIZONS:
+    for i, d in enumerate(dates):
+        res, _ = rupture.calculer_risques(tout.avant(d), d, args.simulations, graine=i + 1, sans_commande=False)
+        futur = ventes[ventes["semaine"] >= d]
+        for _, r in res.iterrows():
+            f = futur[futur["code_produit"] == r["code_produit"]]
+            for h in rupture.HORIZONS:
                 observe = f.loc[f["semaine"] < d + pd.Timedelta(days=h), "rupture"].max()
-                lignes.append((h, pr[h], int(observe == 1)))
+                lignes.append((h, r[f"proba_rupture_{h}j"], int(observe == 1)))
         print(f"  {d.date()} ok", file=sys.stderr)
 
     res = pd.DataFrame(lignes, columns=["horizon_j", "p", "observe"])
@@ -66,4 +66,4 @@ def main(fichier, simulations=1000):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main()

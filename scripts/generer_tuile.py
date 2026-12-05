@@ -1,100 +1,72 @@
-"""
-generer_tuile.py
-================
-Génère la tuile HTML « Couverture produits à risque » à partir du fichier
-produit par risque_rupture.py, en remplissant le template templates/tuile.html.j2.
+"""Tuile HTML « Couverture produits à risque » de la page d'accueil, écrite dans out/.
 
-Le script ne contient plus de HTML : il prépare les DONNÉES de la tuile,
-le template s'occupe de la PRÉSENTATION.
+Lit les résultats de scripts/risque_rupture.py (out/rupture/) et remplit le modèle
+src/dynproject/templates/tuile.html.j2. Le script ne contient ni calcul ni HTML :
+la sélection est dans rupture.py, la mise en page dans pages.py et le modèle.
+
+La tuile ne montre que des produits encore en stock : les produits déjà en rupture sont
+seulement comptés (dans le sous-titre).
 
 Usage :
-  python generer_tuile.py data/processed/risques_rupture.csv --sortie out/tuile_couverture.html
-  python generer_tuile.py data/processed/risques_rupture.csv --top 8 --horizon 30
+  python scripts/generer_tuile.py --ouvrir
+  python scripts/generer_tuile.py --top 8 --horizon 30 --ouvrir
+  python scripts/generer_tuile.py --calculer --ouvrir     (relance d'abord le calcul du risque)
 """
-
 import argparse
-import os
+import json
+import sys
 from pathlib import Path
 
+try:
+    import dynproject  # noqa: F401
+except ModuleNotFoundError:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
 import pandas as pd
-from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-# Dossier des templates : <projet>/src/dynproject/templates,
-# le script étant dans <projet>/scripts
-RACINE_PROJET = Path(__file__).resolve().parent.parent
-DOSSIER_TEMPLATES = RACINE_PROJET / "src" / "dynproject" / "templates"
+from dynproject import config, pages, rupture
+from dynproject.chargement import charger_etoile
 
-# Couleurs selon le niveau de risque (mêmes seuils que risque_rupture.py)
-COULEURS = {"probable": "#d9534f", "à surveiller": "#f0a33a", "faible": "#3fb6a8"}
+DOSSIER_RUPTURE = config.DOSSIER_OUT / "rupture"
 
 
-def lire_resultats(chemin):
-    return pd.read_csv(chemin, sep=";", decimal=",", encoding="utf-8-sig")
+def lire_resultats():
+    """Les fichiers écrits par scripts/risque_rupture.py."""
+    chemin_csv = DOSSIER_RUPTURE / "risques_rupture.csv"
+    chemin_json = DOSSIER_RUPTURE / "risques_rupture_tuiles.json"
+    if not chemin_csv.exists() or not chemin_json.exists():
+        raise SystemExit(f"{DOSSIER_RUPTURE} incomplet. Lancez d'abord : python scripts/risque_rupture.py "
+                         "(ou ajoutez --calculer)")
+    res = pd.read_csv(chemin_csv, sep=config.CSV_SEP, decimal=config.CSV_DECIMAL, encoding="utf-8-sig")
+    return res, json.loads(chemin_json.read_text(encoding="utf-8"))
 
 
-def selectionner(df, horizon, top):
-    """Les `top` produits ayant la plus forte probabilité de rupture à `horizon` jours."""
-    col = f"proba_rupture_{horizon}j"
-    return df.sort_values([col, "couverture_jours"], ascending=[False, True]).head(top)
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--top", type=int, default=5, help="nombre de produits affichés (défaut : 5)")
+    p.add_argument("--horizon", type=int, choices=rupture.HORIZONS, default=15,
+                   help="horizon du risque, en jours (défaut : 15)")
+    p.add_argument("--calculer", action="store_true",
+                   help="recalcule le risque au lieu de lire out/rupture/ (sans réécrire ces fichiers)")
+    p.add_argument("--ouvrir", action="store_true", help="ouvre la tuile dans le navigateur")
+    args = p.parse_args()
 
+    if args.calculer:
+        res, compteurs = rupture.calculer_risques(rupture.charger_donnees(charger_etoile()))
+    else:
+        res, compteurs = lire_resultats()
 
-def preparer_ligne(p, horizon):
-    """Transforme une ligne du CSV en dictionnaire attendu par le template."""
-    proba = int(p[f"proba_rupture_{horizon}j"] * 100)   # tronqué : 99,5 % -> 99 %
-    jours = p["couverture_jours"]
-    return {
-        "libelle": p["libelle"],
-        "detail": f"{p['code_produit']} · {proba} %",
-        "valeur": "0" if jours < 1 else f"{jours:.0f}",
-        "unite": "j",
-        "couleur": COULEURS[p[f"risque_{horizon}j"]],
-        "infobulle": (f"Stock {p['stock_actuel']} · en-cours {p['en_cours_fournisseur']} · "
-                      f"risque {proba} % à {horizon} j"),
-    }
+    selection = rupture.selection_tuile(res, args.horizon, args.top)
+    chemin = pages.page_tuile(selection, config.DOSSIER_OUT / "tuile_couverture.html", args.horizon, compteurs)
 
-
-def preparer_tuile(df, horizon, top, date_calcul):
-    """Construit toutes les données de la tuile (aucun HTML ici)."""
-    return {
-        "titre": "Couverture produits à risque",
-        "sous_titre": f"Jours de stock restants · risque à {horizon} j · calcul du {date_calcul}",
-        "lignes": [preparer_ligne(p, horizon) for _, p in selectionner(df, horizon, top).iterrows()],
-        "legende": [{"libelle": niveau, "couleur": c} for niveau, c in COULEURS.items()],
-    }
-
-
-def rendre(tuile, nom_template, dossier_templates):
-    """Remplit le template Jinja2 avec les données de la tuile."""
-    env = Environment(
-        loader=FileSystemLoader(dossier_templates),
-        autoescape=select_autoescape(["html", "j2"]),   # protège contre < > & dans les données
-        trim_blocks=True, lstrip_blocks=True,          # HTML de sortie plus propre
-    )
-    return env.get_template(nom_template).render(tuile=tuile)
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("resultats", help="fichier risques_rupture.csv")
-    ap.add_argument("--top", type=int, default=5, help="nombre de produits affichés")
-    ap.add_argument("--horizon", type=int, choices=[15, 30, 60], default=15)
-    ap.add_argument("--date-calcul", default="", help="date affichée dans la tuile")
-    ap.add_argument("--template", default="tuile.html.j2")
-    ap.add_argument("--dossier-templates", default=str(DOSSIER_TEMPLATES))
-    ap.add_argument("--sortie", default="tuile_couverture.html")
-    args = ap.parse_args()
-
-    df = lire_resultats(args.resultats)
-    date_calcul = args.date_calcul or pd.Timestamp.today().strftime("%d/%m/%Y")
-    tuile = preparer_tuile(df, args.horizon, args.top, date_calcul)
-    page = rendre(tuile, args.template, args.dossier_templates)
-
-    # crée le dossier de sortie s'il manque ; ne fait rien s'il existe déjà
-    os.makedirs(os.path.dirname(args.sortie) or ".", exist_ok=True)
-    with open(args.sortie, "w", encoding="utf-8") as f:
-        f.write(page)
-    print(f"Tuile écrite : {args.sortie} ({len(tuile['lignes'])} produits)")
+    print(f"Calcul du {compteurs['date_calcul']} · risque à {args.horizon} j · "
+          f"{compteurs['ruptures_actuelles']} produits déjà en rupture (non affichés)")
+    for _, r in selection.iterrows():
+        print(f"  {r['code_produit']} {r['libelle'][:30]:<30} couverture {r['couverture_jours']:>5.1f} j  "
+              f"risque {r[f'proba_rupture_{args.horizon}j']:.0%}")
+    print(f"Tuile : {chemin}")
+    if args.ouvrir:
+        pages.ouvrir(chemin)
 
 
 if __name__ == "__main__":

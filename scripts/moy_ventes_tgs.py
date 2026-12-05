@@ -11,7 +11,6 @@ Usage :
 """
 import argparse
 import sys
-import webbrowser
 from pathlib import Path
 
 try:
@@ -49,7 +48,7 @@ def main() -> None:
     chemin = pages.page_parc(perfs, config.DOSSIER_OUT / "ventes_TGs.html")
     print(f"\nPage : {chemin}")
     if args.ouvrir:
-        webbrowser.open(chemin.resolve().as_uri())
+        pages.ouvrir(chemin)
 
 
 if __name__ == "__main__":

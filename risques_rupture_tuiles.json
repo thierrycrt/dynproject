@@ -1,10 +1,10 @@
 {
   "date_calcul": "2026-11-16",
   "ruptures_actuelles": 10,
-  "rupture_probable_15j": 4,
-  "rupture_probable_30j": 5,
-  "rupture_probable_60j": 6,
+  "rupture_probable_15j": 1,
+  "rupture_probable_30j": 1,
+  "rupture_probable_60j": 2,
   "a_surveiller_15j": 2,
   "a_surveiller_30j": 7,
-  "a_surveiller_60j": 53
+  "a_surveiller_60j": 46
 }

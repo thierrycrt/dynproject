@@ -12,5 +12,6 @@ Les modules, du plus bas niveau au plus haut (chacun n'utilise que ceux du dessu
   parc         indicateurs de tout le parc       -> page ventes_TGs
   pages        transforme les résultats en pages HTML (aucun calcul)
   prevision    prévision de la demande des 4 prochaines semaines (scikit-learn)
+  rupture      risque de rupture à 15 / 30 / 60 jours des produits en stock (Monte-Carlo)
 """
 __version__ = "2.0.0"

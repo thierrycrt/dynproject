@@ -10,7 +10,6 @@ Usage :
 """
 import argparse
 import sys
-import webbrowser
 from pathlib import Path
 
 try:
@@ -53,7 +52,7 @@ def main() -> None:
         chemin = pages.page_produit(fiche, config.DOSSIER_OUT / f"ventes_hebdo_{fiche['code']}.html")
         print(resume(fiche) + f"\n  Page : {chemin}")
         if args.ouvrir:
-            webbrowser.open(chemin.resolve().as_uri())
+            pages.ouvrir(chemin)
 
 
 if __name__ == "__main__":

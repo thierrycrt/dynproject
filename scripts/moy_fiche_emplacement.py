@@ -10,7 +10,6 @@ Usage :
 """
 import argparse
 import sys
-import webbrowser
 from pathlib import Path
 
 try:
@@ -52,7 +51,7 @@ def main() -> None:
               f"{k['nb_diffusions']} diffusions, occupation {k['taux_occupation_%']} %, "
               f"{k['qte_vendue']:,} unités, écart vs référence {ecart}\n  Page : {chemin}")
         if args.ouvrir:
-            webbrowser.open(chemin.resolve().as_uri())
+            pages.ouvrir(chemin)
 
 
 if __name__ == "__main__":

@@ -32,3 +32,50 @@ def test_variable_manquante_leve_une_erreur(modele):
     """StrictUndefined : oublier de passer les données doit échouer bruyamment."""
     with pytest.raises(Exception):
         pages.ENV.get_template(modele).render()
+
+
+# ---------- Tuile « Couverture produits à risque » ----------
+def _selection():
+    import pandas as pd
+    return pd.DataFrame([{
+        "code_produit": "PARA0001", "libelle": "Crème <b>test</b>", "stock_actuel": 9, "en_cours_fournisseur": 24,
+        "couverture_jours": 2.0, "proba_rupture_15j": 0.768, "risque_15j": "probable"}])
+
+
+COMPTEURS = {"date_calcul": "2026-11-16", "ruptures_actuelles": 10,
+             "rupture_probable_15j": 1, "a_surveiller_15j": 2}
+
+
+def test_tuile_affiche_les_donnees(tmp_path):
+    html = pages.page_tuile(_selection(), tmp_path / "tuile.html", 15, COMPTEURS).read_text(encoding="utf-8")
+    assert "PARA0001 · 76 %" in html                       # proba tronquée, pas arrondie
+    assert "16/11/2026" in html and "10 déjà en rupture" in html
+    assert pages.COULEURS_RISQUE["probable"] in html
+    assert "<b>test</b>" not in html                       # libellé échappé
+
+
+def test_tuile_vide_affiche_aucune_donnee(tmp_path):
+    html = pages.page_tuile(_selection().iloc[0:0], tmp_path / "tuile.html", 15, COMPTEURS).read_text(encoding="utf-8")
+    assert "Aucune donnée" in html
+
+
+def test_tuile_variable_manquante_leve_une_erreur():
+    with pytest.raises(Exception):
+        pages.ENV.get_template("tuile.html.j2").render()
+
+
+def test_ouvrir_ne_laisse_pas_le_navigateur_ecrire_dans_le_terminal(tmp_path, monkeypatch, capfd):
+    """Les journaux du navigateur (ex. Chrome) ne doivent pas apparaître dans le terminal."""
+    nav = tmp_path / "navigateur.sh"
+    nav.write_text('#!/bin/sh\necho "Device registration failed" >&2\necho "bruit"\n')
+    nav.chmod(0o755)
+    monkeypatch.setenv("BROWSER", str(nav))
+    import webbrowser
+    monkeypatch.setattr(webbrowser, "_tryorder", None)        # relit la variable BROWSER
+    page = tmp_path / "page.html"
+    page.write_text("<p>ok</p>", encoding="utf-8")
+    pages.ouvrir(page)
+    import time
+    time.sleep(0.3)
+    sortie, erreur = capfd.readouterr()
+    assert "Device registration" not in erreur and "bruit" not in sortie
