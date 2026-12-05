@@ -5,8 +5,8 @@ référence sans écran), les ventes mensuelles, le tableau des diffusions et de
 Le détail s'affiche au survol de la souris.
 
 Usage :
-  python scripts/ventes_produit.py --produit PARA0013 --ouvrir
-  python scripts/ventes_produit.py --produits PARA0013 PARA0081 PARA0150 --nb 104
+  python scripts/moy_ventes_produit.py --produit PARA0013 --ouvrir
+  python scripts/moy_ventes_produit.py --produits PARA0013 PARA0081 PARA0150 --nb 104
 """
 import argparse
 import sys

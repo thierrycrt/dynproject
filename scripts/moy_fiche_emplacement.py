@@ -4,9 +4,9 @@ La page contient les indicateurs cumulés, un graphique en barres par produit (v
 sans écran), l'occupation semaine par semaine, le tableau des diffusions et des points d'attention.
 
 Usage :
-  python scripts/fiche_emplacement.py --liste                 (emplacements disponibles)
-  python scripts/fiche_emplacement.py --emplacement TG10 --ouvrir
-  python scripts/fiche_emplacement.py --tous                  (une page par emplacement)
+  python scripts/moy_fiche_emplacement.py --liste                 (emplacements disponibles)
+  python scripts/moy_fiche_emplacement.py --emplacement TG10 --ouvrir
+  python scripts/moy_fiche_emplacement.py --tous                  (une page par emplacement)
 """
 import argparse
 import sys

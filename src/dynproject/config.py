@@ -13,6 +13,7 @@ RACINE = Path(__file__).resolve().parents[2]
 DOSSIER_RAW = RACINE / "data" / "raw"              # bronze : données brutes, jamais modifiées
 DOSSIER_PROCESSED = RACINE / "data" / "processed"  # silver : schéma en étoile, regénérable
 DOSSIER_OUT = RACINE / "out"                       # restitution : pages HTML
+BASE_DONNEES = DOSSIER_PROCESSED / "dynamics.db"   # le schéma en étoile dans une base SQLite
 
 # Données brutes de la version 2 (générées par simulation/generer_donnees_v2.py)
 FICHIER_HISTORIQUE = DOSSIER_RAW / "historique_parapharmacie_5ans_v2.csv"
@@ -32,3 +33,8 @@ SEMAINES_APRES_DIFFUSION = 4      # semaines colorées « après diffusion » da
 # Hypothèse : aucun coût d'écran dans les données. Coût d'une semaine de diffusion d'UN produit
 # sur UN emplacement, en euros. Sert uniquement à la rentabilité = CA additionnel / coût.
 COUT_SEMAINE_DIFFUSION = 100.0
+
+# ---------- Risque de rupture (rupture.py) ----------
+HORIZONS_RUPTURE = (15, 30, 60)   # jours
+SEUIL_RUPTURE_PROBABLE = 0.50     # proba >= 50 % -> « probable »
+SEUIL_RUPTURE_SURVEILLER = 0.20   # proba >= 20 % -> « à surveiller »

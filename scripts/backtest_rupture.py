@@ -6,11 +6,16 @@ réel, les produits déjà en rupture à la date de calcul sont exclus.
 
 Lecture : dans chaque tranche de probabilité, « p_moy » (prédit) doit être proche de « taux_reel »
 (observé). L'AUC mesure la capacité à CLASSER les produits du plus au moins risqué
-(0,5 = hasard, 1 = parfait).
+(0,5 = hasard, 1 = parfait). Le score de Brier mesure l'écart entre probabilité et réalité
+(0 = parfait ; plus c'est bas, mieux c'est).
+
+Dates testées : tous les trimestres à partir de septembre 2023. La méthode ml a besoin d'environ
+2 ans d'historique (1 an pour ses variables « l'an dernier » + 26 semaines pour mesurer son erreur) ;
+les deux méthodes sont testées aux mêmes dates pour être comparables.
 
 Usage :
-  python scripts/backtest_rupture.py
-  python scripts/backtest_rupture.py --simulations 500
+  python scripts/backtest_rupture.py                         (compare les deux méthodes de demande)
+  python scripts/backtest_rupture.py --methode ml --simulations 500
 """
 import argparse
 import sys
@@ -26,6 +31,8 @@ import pandas as pd
 from dynproject import rupture
 from dynproject.chargement import charger_etoile
 
+DEBUT = "2023-09-04"
+
 
 def auc(y, p) -> float:
     """AUC sans dépendance externe (statistique de Mann-Whitney)."""
@@ -35,34 +42,42 @@ def auc(y, p) -> float:
     return (rangs[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0)
 
 
-def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--simulations", type=int, default=1000, help="scénarios simulés par produit (défaut : 1000)")
-    args = p.parse_args()
-
-    tout = rupture.charger_donnees(charger_etoile())
+def backtest(tout: rupture.Donnees, methode: str, simulations: int) -> pd.DataFrame:
+    """1 ligne par (date, produit, horizon) : probabilité prédite et rupture observée (0/1)."""
     ventes = tout.ventes
-    dates = pd.date_range("2023-03-06", ventes["semaine"].max() - pd.Timedelta(days=60), freq="13W-MON")
+    dates = pd.date_range(DEBUT, ventes["semaine"].max() - pd.Timedelta(days=60), freq="13W-MON")
     lignes = []
     for i, d in enumerate(dates):
-        res, _ = rupture.calculer_risques(tout.avant(d), d, args.simulations, graine=i + 1, sans_commande=False)
+        res, _ = rupture.calculer_risques(tout.avant(d), d, simulations, graine=i + 1, sans_commande=False,
+                                          methode=methode)
         futur = ventes[ventes["semaine"] >= d]
         for _, r in res.iterrows():
             f = futur[futur["code_produit"] == r["code_produit"]]
             for h in rupture.HORIZONS:
                 observe = f.loc[f["semaine"] < d + pd.Timedelta(days=h), "rupture"].max()
-                lignes.append((h, r[f"proba_rupture_{h}j"], int(observe == 1)))
-        print(f"  {d.date()} ok", file=sys.stderr)
+                lignes.append((methode, d, h, r[f"proba_rupture_{h}j"], int(observe == 1)))
+        print(f"  {methode:6} {d.date()} ok", file=sys.stderr)
+    return pd.DataFrame(lignes, columns=["methode", "date", "horizon_j", "p", "observe"])
 
-    res = pd.DataFrame(lignes, columns=["horizon_j", "p", "observe"])
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--simulations", type=int, default=1000, help="scénarios simulés par produit (défaut : 1000)")
+    p.add_argument("--methode", choices=rupture.METHODES, help="une seule méthode (défaut : les deux)")
+    args = p.parse_args()
+
+    tout = rupture.charger_donnees(charger_etoile())
+    res = pd.concat([backtest(tout, m, args.simulations) for m in ([args.methode] if args.methode
+                                                                   else rupture.METHODES)])
     res["tranche"] = pd.cut(res["p"], [-0.01, 0.05, 0.2, 0.5, 0.8, 1.0])
     print("\nCalibration par tranche de probabilité :")
-    print(res.groupby(["horizon_j", "tranche"], observed=True)
+    print(res.groupby(["methode", "horizon_j", "tranche"], observed=True)
              .agg(n=("observe", "size"), p_moy=("p", "mean"), taux_reel=("observe", "mean")).round(3))
     print("\nSynthèse :")
-    for h, g in res.groupby("horizon_j"):
-        print(f"  {h:>2} j : prédit {g['p'].mean():.1%} | observé {g['observe'].mean():.1%} "
-              f"| AUC {auc(g['observe'].to_numpy(), g['p'].to_numpy()):.2f}")
+    for (m, h), g in res.groupby(["methode", "horizon_j"]):
+        brier = ((g["p"] - g["observe"]) ** 2).mean()
+        print(f"  {m:6} {h:>2} j : prédit {g['p'].mean():5.1%} | observé {g['observe'].mean():5.1%} "
+              f"| AUC {auc(g['observe'].to_numpy(), g['p'].to_numpy()):.3f} | Brier {brier:.4f}")
 
 
 if __name__ == "__main__":

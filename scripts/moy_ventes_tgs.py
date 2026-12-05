@@ -6,8 +6,8 @@
 Un sélecteur bascule entre 3, 6, 12 et 24 derniers mois (tout est calculé à l'avance).
 
 Usage :
-  python scripts/ventes_tgs.py --ouvrir
-  python scripts/ventes_tgs.py --cout-semaine 150      (coût d'une semaine-produit à l'écran : hypothèse)
+  python scripts/moy_ventes_tgs.py --ouvrir
+  python scripts/moy_ventes_tgs.py --cout-semaine 150      (coût d'une semaine-produit à l'écran : hypothèse)
 """
 import argparse
 import sys
@@ -28,7 +28,8 @@ PERIODES = [("3 derniers mois", 13), ("6 derniers mois", 26), ("12 derniers mois
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--cout-semaine", type=float, default=config.COUT_SEMAINE_DIFFUSION,
-                   help=f"coût d'une semaine de diffusion d'un produit, en € (défaut : {config.COUT_SEMAINE_DIFFUSION:g})")
+                   help="coût d'une semaine de diffusion d'un produit, en € "
+                        f"(défaut : {config.COUT_SEMAINE_DIFFUSION:g})")
     p.add_argument("--ouvrir", action="store_true", help="ouvre la page dans le navigateur")
     args = p.parse_args()
 
@@ -39,7 +40,8 @@ def main() -> None:
         perfs.append((libelle, perf))
         k = perf["kpi"]
         print(f"{libelle:17} CA additionnel {k['ca_additionnel']:>10,.0f} € ({k['evolution_ca_%']:+.1f} %) · "
-              f"{k['nb_references_en_hausse']}/{k['nb_references']} références en hausse · {k['nb_campagnes']} campagnes")
+              f"{k['nb_references_en_hausse']}/{k['nb_references']} références en hausse · "
+              f"{k['nb_campagnes']} campagnes")
     print("\n12 derniers mois, par écran :")
     for _, r in perfs[2][1]["par_emplacement"].iterrows():
         print(f"  {r['id_emplacement']:6} {r['libelle'][:26]:<26} {r['nb_campagnes']:>3} campagnes  "

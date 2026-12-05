@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dynproject"
-version = "2.0.0"
+version = "2.1.0"
 description = "Dynamics : ventes de parapharmacie, stocks et effet des diffusions sur écrans en magasin"
 requires-python = ">=3.10"
 dependencies = ["pandas>=2.2", "numpy>=1.26", "scikit-learn>=1.5", "jinja2>=3.1"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "ruff>=0.6"]
+app = ["streamlit>=1.40"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -20,3 +21,20 @@ dynproject = ["templates/*.j2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["data", "out", "simulation"]
+
+[tool.ruff.lint]
+# E/W : style PEP 8 · F : erreurs (variables inutilisées, imports oubliés) · I : ordre des imports
+# B : pièges courants · UP : syntaxe Python moderne
+select = ["E", "W", "F", "I", "B", "UP"]
+ignore = [
+    "E741",   # noms d'une lettre comme l : courants dans les compréhensions de ce projet
+    "B905",   # zip() sans strict= : les listes zippées ont toujours la même longueur ici
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["dynproject"]

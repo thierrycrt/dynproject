@@ -8,3 +8,5 @@ mais les chiffres viennent des mêmes calculs que les pages.
 | « Quel effet ont eu les diffusions du produit X ? » | `produit.fiche_produit` |
 | « Quelle TG est la moins occupée ? » | `emplacement.fiche_emplacement` |
 | « Quels écrans rapportent le plus ? » | `parc.performance_parc` |
+| « Quels produits risquent la rupture ce mois-ci ? » | `rupture.calculer_risques` |
+| Toute autre question chiffrée sur les données | `chargement.requete` (SQL sur la base) |

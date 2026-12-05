@@ -9,6 +9,7 @@ Entrées (data/raw, jamais modifiées) :
 Sorties (data/processed) :
   dimensions : dim_produit, dim_fournisseur, dim_temps, dim_emplacement
   faits      : fait_ventes_stock, fait_commandes, fait_receptions, fait_diffusions
+  stockées dans la base SQLite dynamics.db (avec index) et en CSV (pour un tableur)
 
 Usage : tables, controles = construire_etoile() ; exporter(tables)
 """
@@ -17,7 +18,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import config
-from .chargement import ecrire_csv
+from .chargement import chemin_base, ecrire_base, ecrire_csv
 
 
 # ---------- 1. Lecture des fichiers bruts ----------
@@ -166,7 +167,8 @@ def controler(t: dict) -> dict:
         (vv["ventes_perdues"] == vv["demande"] - vv["qte_vendue"]).all()
         and (vv["rupture"] == (vv["ventes_perdues"] > 0).astype(int)).all())
     prix = v["code_produit"].map(prod["prix_vente_ttc"])
-    c["CA : ca_ttc = qte_vendue x prix_vente_ttc"] = ((v["qte_vendue"] * prix).round(2) - v["ca_ttc"]).abs().max() < 0.01
+    c["CA : ca_ttc = qte_vendue x prix_vente_ttc"] = (
+        ((v["qte_vendue"] * prix).round(2) - v["ca_ttc"]).abs().max() < 0.01)
     c["Commandes : quantité multiple du conditionnement"] = (
         cmd["qte_commandee"] % cmd["code_produit"].map(prod["conditionnement"]) == 0).all()
     return {k: bool(ok) for k, ok in c.items()}
@@ -196,6 +198,8 @@ def construire_etoile(chemin_historique: Path = config.FICHIER_HISTORIQUE,
     return tables, controler(tables)
 
 
-def exporter(tables: dict, dossier: Path = config.DOSSIER_PROCESSED) -> None:
+def exporter(tables: dict, dossier: Path = config.DOSSIER_PROCESSED) -> Path:
+    """Écrit les tables dans la base SQLite et en CSV. Rend le chemin de la base."""
     for nom, t in tables.items():
         ecrire_csv(t, Path(dossier) / f"{nom}.csv")
+    return ecrire_base(tables, chemin_base(dossier))

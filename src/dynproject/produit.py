@@ -1,15 +1,22 @@
-"""Indicateurs d'un produit : tout ce qu'affiche la fiche produit (scripts/ventes_produit.py).
+"""Indicateurs d'un produit : tout ce qu'affiche la fiche produit (scripts/moy_ventes_produit.py).
 
 Point d'entrée : fiche_produit(etoile, code). Les autres fonctions en sont les étapes ;
 emplacement.py réutilise serie_hebdo_produit() et diffusions_produit() pour que les chiffres
 d'un produit soient les mêmes sur toutes les pages.
 """
+import numpy as np
 import pandas as pd
 
 from . import config
 from .chargement import Etoile
 from .diffusions import SEMAINE, blocs_consecutifs, semaines_en_diffusion, statut_semaines
 from .reference import reference_sans_ecran
+
+
+def _semaines_diffusees(etoile: Etoile, code: str) -> set:
+    """Les semaines où le produit est diffusé (calculées une seule fois par produit)."""
+    return etoile.memo(("semaines_diffusees", code),
+                       lambda: set(semaines_en_diffusion(etoile.diffusions_produit(code))["semaine"]))
 
 
 def serie_hebdo_produit(etoile: Etoile, code: str, nb: int = 52,
@@ -25,7 +32,7 @@ def serie_hebdo_produit(etoile: Etoile, code: str, nb: int = 52,
     debut = fin - (nb - 1) * SEMAINE
     serie = histo.loc[debut:fin].copy()
 
-    diffusees = set(semaines_en_diffusion(etoile.diffusions[etoile.diffusions["code_produit"] == code])["semaine"])
+    diffusees = _semaines_diffusees(etoile, code)
     serie["statut"] = statut_semaines(serie.index, diffusees, nb_apres)
     serie["reference"] = pd.Series(dtype="float64")
 
@@ -45,22 +52,27 @@ def diffusions_produit(etoile: Etoile, code: str, serie: pd.DataFrame) -> pd.Dat
     Pour chaque diffusion : emplacement, campagne, ventes de ses semaines, référence, écart %,
     et si une promo ou une rupture tombe pendant la diffusion.
     """
-    d = etoile.diffusions[(etoile.diffusions["code_produit"] == code)
-                          & etoile.diffusions["date_debut"].between(serie.index.min(), serie.index.max())]
+    d = etoile.diffusions_produit(code)
+    d = d[d["date_debut"].between(serie.index.min(), serie.index.max())]
     d = d.merge(etoile.emplacements[["id_emplacement", "type_emplacement", "libelle"]]
                 .rename(columns={"libelle": "emplacement"}), on="id_emplacement", how="left")
+    # Lecture directe dans des tableaux numpy (bien plus rapide qu'un reindex pandas par diffusion).
+    # Une semaine absente de la série (après sa fin) est simplement ignorée, comme le faisait sum().
+    position = {s: i for i, s in enumerate(serie.index)}
+    col = {c: serie[c].to_numpy(dtype=float) for c in ["qte_vendue", "ca_ttc", "reference", "promo", "rupture"]}
     lignes = []
     for _, r in d.sort_values("date_debut").iterrows():
-        s = serie.reindex([r["date_debut"] + k * SEMAINE for k in range(int(r["nb_semaines"]))])
-        vendu, ref = s["qte_vendue"].sum(), s["reference"].sum()
+        semaines = [r["date_debut"] + k * SEMAINE for k in range(int(r["nb_semaines"]))]
+        i = [position[s] for s in semaines if s in position]
+        vendu, ref = col["qte_vendue"][i].sum(), np.nansum(col["reference"][i])
         lignes.append({
             "id_diffusion": r["id_diffusion"], "id_emplacement": r["id_emplacement"],
             "date_debut": r["date_debut"], "date_fin": r["date_fin"], "nb_semaines": int(r["nb_semaines"]),
             "type_emplacement": r["type_emplacement"], "emplacement": r["emplacement"], "campagne": r["campagne"],
-            "qte_vendue": int(vendu), "ca_ttc": round(float(s["ca_ttc"].sum()), 2),
+            "qte_vendue": int(vendu), "ca_ttc": round(float(col["ca_ttc"][i].sum()), 2),
             "reference": round(float(ref), 1) if ref > 0 else None,
             "ecart_%": round((vendu / ref - 1) * 100) if ref > 0 else None,
-            "promo": bool(s["promo"].max() == 1), "rupture": bool(s["rupture"].max() == 1),
+            "promo": bool((col["promo"][i] == 1).any()), "rupture": bool((col["rupture"][i] == 1).any()),
         })
     return pd.DataFrame(lignes)
 

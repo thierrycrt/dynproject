@@ -1,5 +1,7 @@
 """Construit le schéma en étoile (data/raw -> data/processed) et vérifie son intégrité.
 
+Écrit la base SQLite data/processed/dynamics.db (utilisée par tous les scripts) et une copie CSV.
+
 Usage :
   python scripts/build_star.py
 """
@@ -20,10 +22,11 @@ def main() -> None:
         print(("OK     " if ok else "ÉCHEC  ") + libelle)
     if not all(controles.values()):
         raise SystemExit("Contrôles en échec : tables non exportées.")
-    etl.exporter(tables)
+    base = etl.exporter(tables)
     for nom, t in tables.items():
         print(f"{nom:20s} {len(t):7,d} lignes x {t.shape[1]:2d} colonnes")
-    print(f"Tables écrites dans {config.DOSSIER_PROCESSED}")
+    print(f"Base SQLite : {base}")
+    print(f"CSV         : {config.DOSSIER_PROCESSED}")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """Tests des modèles Jinja2 de pages.py."""
 import json
 
+import jinja2
 import pytest
 
 from dynproject import pages
@@ -29,8 +30,11 @@ def test_balise_script_dans_les_donnees_ne_casse_pas_la_page(modele):
 
 @pytest.mark.parametrize("modele", MODELES)
 def test_variable_manquante_leve_une_erreur(modele):
-    """StrictUndefined : oublier de passer les données doit échouer bruyamment."""
-    with pytest.raises(Exception):
+    """StrictUndefined : oublier de passer les données doit échouer bruyamment.
+
+    Selon l'endroit du modèle, Jinja2 lève UndefinedError, ou TypeError quand la variable passe par tojson.
+    """
+    with pytest.raises((jinja2.UndefinedError, TypeError)):
         pages.ENV.get_template(modele).render()
 
 
@@ -60,7 +64,7 @@ def test_tuile_vide_affiche_aucune_donnee(tmp_path):
 
 
 def test_tuile_variable_manquante_leve_une_erreur():
-    with pytest.raises(Exception):
+    with pytest.raises(jinja2.UndefinedError):
         pages.ENV.get_template("tuile.html.j2").render()
 
 

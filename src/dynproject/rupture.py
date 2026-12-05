@@ -1,8 +1,15 @@
 """Risque de rupture de stock à 15, 30 et 60 jours, pour chaque produit encore en stock.
 
 Méthode (simulation de Monte-Carlo) :
-  1. Prévision de la demande hebdomadaire = niveau récent x saisonnalité de la catégorie.
-  2. Incertitude de la demande = écart-type des erreurs passées de cette prévision.
+  1. Demande hebdomadaire prévue pour les 13 prochaines semaines, au choix :
+       "simple" : niveau récent x saisonnalité de la catégorie (défaut) ;
+       "ml"     : le modèle de prevision.py (gradient boosting), le même que predic_ventes.py.
+     Pourquoi « simple » par défaut : au backtest (scripts/backtest_rupture.py, 12 dates de
+     sept. 2023 à août 2026), « ml » ne fait pas mieux (AUC 0,84 / 0,74 / 0,65 à 15 / 30 / 60 j
+     contre 0,86 / 0,75 / 0,68 ; Brier équivalent) et il est 2,5 fois plus lent. Pour le risque de
+     rupture, la précision de la demande hebdomadaire n'est pas le facteur limitant.
+  2. Incertitude = écart-type des erreurs de cette prévision, mesurées sur des semaines passées
+     que le modèle n'a pas vues.
   3. Approvisionnement = commandes fournisseur ouvertes + futures commandes selon la règle
      habituelle (en semaines de couverture), avec un retard et un risque de non-livraison
      tirés de l'historique du fournisseur.
@@ -16,59 +23,60 @@ Deux scénarios :
 Les produits DÉJÀ en rupture (stock_fin <= 0 la dernière semaine connue) ne sont pas un risque :
 ils sont exclus du calcul et seulement comptés dans « ruptures_actuelles ».
 
-Entrées : tables du schéma en étoile (fait_ventes_stock, dim_produit, fait_commandes, fait_receptions).
 Usage : donnees = charger_donnees(charger_etoile()) ; resultats, tuiles = calculer_risques(donnees)
 """
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from . import config
-from .chargement import Etoile, lire_table
+from . import config, prevision
+from .chargement import Etoile
 
-HORIZONS = (15, 30, 60)          # jours
-SEUIL_PROBABLE = 0.50            # proba >= 50 % -> « probable »
-SEUIL_SURVEILLER = 0.20          # proba >= 20 % -> « à surveiller »
-SEMAINES_NIVEAU = 8              # fenêtre du niveau de demande récent
+HORIZONS = config.HORIZONS_RUPTURE
+SEUIL_PROBABLE = config.SEUIL_RUPTURE_PROBABLE
+SEUIL_SURVEILLER = config.SEUIL_RUPTURE_SURVEILLER
+SEMAINES_NIVEAU = 8              # méthode simple : fenêtre du niveau de demande récent
+SEMAINES_VALIDATION = 26         # méthode ml : semaines récentes cachées au modèle pour mesurer son erreur
 RETARD_MAX_J = 35                # au-delà, une commande non reçue est considérée perdue
+JOURS_SIMULES = max(HORIZONS) + 28   # + 4 semaines : la règle de commande regarde la demande à venir
+SEMAINES_PREVUES = -(-JOURS_SIMULES // 7)   # 13 semaines (arrondi au-dessus)
+METHODES = ("simple", "ml")
 FOURNISSEUR_INCONNU = {"taux_perte": 0.0, "retards": np.array([0])}
 
 
 # ---------- 1. Données ----------
 @dataclass
 class Donnees:
-    """Les tables utiles au calcul, dates converties.
+    """Les tables utiles au calcul.
 
     ventes      fait_ventes_stock + attributs produit + num_semaine + qte_commandee de la semaine
+    produits    dim_produit
     commandes   fait_commandes + code_fournisseur
     receptions  fait_receptions : 1 ligne = 1 commande reçue
     """
     ventes: pd.DataFrame
+    produits: pd.DataFrame
     commandes: pd.DataFrame
     receptions: pd.DataFrame
 
     def avant(self, date: pd.Timestamp) -> "Donnees":
         """Ce que l'on savait à `date` (sert au backtest)."""
-        return Donnees(ventes=self.ventes[self.ventes["semaine"] < date],
+        return Donnees(ventes=self.ventes[self.ventes["semaine"] < date], produits=self.produits,
                        commandes=self.commandes[self.commandes["semaine_commande"] < date],
                        receptions=self.receptions[self.receptions["semaine_reception"] < date])
 
 
-def charger_donnees(etoile: Etoile, dossier: Path = config.DOSSIER_PROCESSED) -> Donnees:
-    """Complète l'étoile avec les commandes et réceptions, et prépare les colonnes utiles."""
-    commandes = lire_table("fait_commandes", dossier)
-    receptions = lire_table("fait_receptions", dossier)
-    commandes["semaine_commande"] = pd.to_datetime(commandes["semaine_commande"])
-    commandes["date_reception_prevue"] = pd.to_datetime(commandes["date_reception_prevue"])
-    receptions["semaine_reception"] = pd.to_datetime(receptions["semaine_reception"])
-
+def charger_donnees(etoile: Etoile) -> Donnees:
+    """Prépare les colonnes utiles à partir de l'étoile (qui contient commandes et réceptions)."""
+    if etoile.commandes is None or etoile.receptions is None:
+        raise ValueError("l'étoile doit contenir fait_commandes et fait_receptions (charger_etoile les charge)")
     attributs = etoile.produits[["code_produit", "libelle", "categorie", "marque", "code_fournisseur",
                                  "delai_standard_sem", "conditionnement"]]
-    commandes = commandes.merge(attributs[["code_produit", "code_fournisseur"]], on="code_produit", how="left")
+    commandes = etoile.commandes.merge(attributs[["code_produit", "code_fournisseur"]], on="code_produit",
+                                       how="left")
 
-    # au plus une commande par produit et par semaine (contrôlé ci-dessous)
+    # au plus une commande par produit et par semaine (contrôlé ici)
     qte = commandes.set_index(["semaine_commande", "code_produit"])["qte_commandee"]
     if not qte.index.is_unique:
         raise ValueError("plusieurs commandes pour un même produit la même semaine")
@@ -77,12 +85,18 @@ def charger_donnees(etoile: Etoile, dossier: Path = config.DOSSIER_PROCESSED) ->
     ventes["qte_commandee"] = (qte.reindex(pd.MultiIndex.from_frame(ventes[["semaine", "code_produit"]]))
                                .fillna(0).to_numpy())
     ventes = ventes.sort_values(["code_produit", "semaine"]).reset_index(drop=True)
-    return Donnees(ventes=ventes, commandes=commandes, receptions=receptions)
+    return Donnees(ventes=ventes, produits=etoile.produits, commandes=commandes, receptions=etoile.receptions)
 
 
-# ---------- 2. Modèle de demande ----------
+# ---------- 2. Demande prévue ----------
+def _semaines_iso(date_ref: pd.Timestamp, nb_jours: int) -> np.ndarray:
+    """N° de semaine ISO de chaque jour à partir de date_ref (53 ramené à 52)."""
+    jours = pd.date_range(date_ref, periods=nb_jours, freq="D")
+    return np.minimum(jours.isocalendar().week.to_numpy(), 52)
+
+
 def indices_saisonniers(ventes: pd.DataFrame) -> pd.DataFrame:
-    """Indice par catégorie et semaine de l'année (1.0 = semaine moyenne).
+    """Méthode simple : indice par catégorie et semaine de l'année (1.0 = semaine moyenne).
 
     On utilise la DEMANDE et non les ventes : pendant une rupture, les ventes sont plafonnées
     par le stock (demande censurée). Les semaines promo, non représentatives, sont exclues.
@@ -94,22 +108,57 @@ def indices_saisonniers(ventes: pd.DataFrame) -> pd.DataFrame:
     return idx.div(idx.mean(axis=1), axis=0)
 
 
-def parametres_demande(ventes: pd.DataFrame, idx_saison: pd.DataFrame) -> dict:
-    """Pour chaque produit : niveau désaisonnalisé et écart-type de l'erreur de prévision."""
-    d = ventes[ventes["promo"] == 0].copy()
-    d["idx"] = [idx_saison.at[c, s] for c, s in zip(d["categorie"], d["num_semaine"])]
-    d["desais"] = d["demande"] / d["idx"]
+def demande_simple(d: Donnees, date_ref: pd.Timestamp) -> dict:
+    """Méthode simple : {code: (demande moyenne par jour sur JOURS_SIMULES jours, écart-type hebdo)}."""
+    idx_saison = indices_saisonniers(d.ventes)
+    v = d.ventes[d.ventes["promo"] == 0].copy()
+    # indice de chaque ligne, lu dans le tableau catégorie x semaine (sans boucle Python)
+    v["idx"] = idx_saison.stack().reindex(pd.MultiIndex.from_frame(v[["categorie", "num_semaine"]])).to_numpy()
+    v["desais"] = v["demande"] / v["idx"]
+    semaines = _semaines_iso(date_ref, JOURS_SIMULES)
 
-    params = {}
-    for code, g in d.groupby("code_produit"):
+    res = {}
+    for code, g in v.groupby("code_produit"):
         niveau = g["desais"].tail(SEMAINES_NIVEAU).mean()
         # erreur d'une prévision « niveau glissant x saison » sur l'historique
         prev = g["desais"].shift(1).rolling(SEMAINES_NIVEAU).mean() * g["idx"]
-        erreur = (g["demande"] - prev).dropna()
-        params[code] = {"niveau": niveau,
-                        "sigma_sem": max(erreur.std(), 0.15 * niveau),   # plancher de prudence
-                        "categorie": g["categorie"].iloc[0]}
-    return params
+        sigma = max((g["demande"] - prev).dropna().std(), 0.15 * niveau)   # plancher de prudence
+        res[code] = (niveau * idx_saison.loc[g["categorie"].iloc[0], semaines].to_numpy() / 7, sigma)
+    return res
+
+
+def demande_ml(d: Donnees, date_ref: pd.Timestamp) -> dict:
+    """Méthode ml : {code: (demande moyenne par jour sur JOURS_SIMULES jours, écart-type hebdo)}.
+
+    Un seul apprentissage : le modèle apprend sur toutes les cibles SAUF les SEMAINES_VALIDATION
+    dernières semaines. Sur ces semaines cachées, on mesure son erreur produit par produit
+    (-> l'écart-type). Puis il prévoit les SEMAINES_PREVUES semaines qui suivent les données, à
+    partir de la dernière semaine connue (ses variables, elles, utilisent bien tout l'historique).
+    La promo des semaines futures n'est pas connue : supposée absente.
+    """
+    x = prevision.table_apprentissage(d, horizons=range(1, SEMAINES_PREVUES + 1))
+    derniere = d.ventes["semaine"].max()
+    debut_validation = derniere - (SEMAINES_VALIDATION - 1) * pd.Timedelta(weeks=1)
+    app, valid = prevision.decouper(x, debut_validation)
+    if app.empty or valid.empty:
+        raise ValueError("historique trop court pour la méthode ml (il faut environ 2 ans de données) : "
+                         "utilisez methode='simple'")
+    m = prevision.modele().fit(prevision.matrice(app), app["cible"])
+
+    erreur = valid["cible"] - m.predict(prevision.matrice(valid))
+    sigma = erreur.groupby(valid["code_produit"]).std()
+
+    futur = prevision.lignes_futures(x)
+    futur = futur.assign(prev=np.clip(m.predict(prevision.matrice(futur)), 0, None))
+    table = futur.pivot(index="code_produit", columns="horizon", values="prev")
+    # jour j après date_ref (= semaine derniere + 1) -> horizon j // 7 + 1
+    horizon_du_jour = np.arange(JOURS_SIMULES) // 7 + 1
+    res = {}
+    for code, prev_hebdo in table.iterrows():
+        moy_j = prev_hebdo.to_numpy()[horizon_du_jour - 1] / 7
+        niveau = prev_hebdo.iloc[:4].mean()
+        res[code] = (np.maximum(moy_j, 0.01), max(sigma.get(code, np.nan), 0.15 * niveau, 0.1))
+    return res
 
 
 # ---------- 3. Fournisseurs, commandes ouvertes, règle de réappro ----------
@@ -165,10 +214,12 @@ def tirer_livraison(fiab_f: dict, jour_prevu: int, n_sim: int, rng: np.random.Ge
     return np.maximum(jour, 0), livree
 
 
-def simuler_produit(stock0, p, commandes, fiab_f, date_ref, idx_saison, n_sim, rng,
+def simuler_produit(stock0, moy_j_etendue, sigma_sem, commandes, fiab_f, date_ref, n_sim, rng,
                     regle=None, delai_j=14, colis=1):
     """Simule n_sim trajectoires de stock jour par jour.
 
+    moy_j_etendue : demande moyenne prévue par jour, sur JOURS_SIMULES jours à partir de date_ref
+    sigma_sem     : écart-type de la demande hebdomadaire
     regle=None      -> scénario « sans nouvelle commande »
     regle=(cs, cS)  -> scénario « réappro habituel » : chaque lundi, on prend la demande prévue
                        des 4 prochaines semaines ; si la couverture < cs semaines, on recommande
@@ -177,15 +228,10 @@ def simuler_produit(stock0, p, commandes, fiab_f, date_ref, idx_saison, n_sim, r
     """
     h_max = max(HORIZONS)
     marge = h_max + 60                          # place pour les arrivées tardives
-    jours = pd.date_range(date_ref, periods=h_max, freq="D")
-    idx = idx_saison.loc[p["categorie"], np.minimum(jours.isocalendar().week.to_numpy(), 52)].to_numpy()
 
     # demande journalière : loi Gamma (positive, asymétrique, adaptée aux ventes)
-    moy_j = p["niveau"] * idx / 7
-    jours_ext = pd.date_range(date_ref, periods=h_max + 28, freq="D")
-    sem_ext = np.minimum(jours_ext.isocalendar().week.to_numpy(), 52)
-    moy_j_etendue = p["niveau"] * idx_saison.loc[p["categorie"], sem_ext].to_numpy() / 7
-    var_j = p["sigma_sem"] ** 2 / 7
+    moy_j = moy_j_etendue[:h_max]
+    var_j = sigma_sem ** 2 / 7
     demande = rng.gamma(moy_j ** 2 / var_j, var_j / moy_j, size=(n_sim, h_max))
 
     livre = np.zeros((n_sim, marge))            # quantités réellement reçues
@@ -201,9 +247,9 @@ def simuler_produit(stock0, p, commandes, fiab_f, date_ref, idx_saison, n_sim, r
         np.add.at(sort_encours, (lignes, jour), qte)
 
     encours = np.zeros(n_sim)
-    for _, c in commandes.iterrows():
-        planifier(float(c["qte_commandee"]), (c["date_reception_prevue"] - date_ref).days)
-        encours += c["qte_commandee"]
+    for qte_c, date_prevue in zip(commandes["qte_commandee"], commandes["date_reception_prevue"]):
+        planifier(float(qte_c), (date_prevue - date_ref).days)
+        encours += qte_c
 
     stock = np.full(n_sim, float(stock0))
     premier = np.full(n_sim, np.inf)
@@ -242,20 +288,21 @@ def date_par_defaut(d: Donnees) -> pd.Timestamp:
 
 
 def calculer_risques(d: Donnees, date_ref: pd.Timestamp = None, n_sim: int = 5000, graine: int = 42,
-                     sans_commande: bool = True):
+                     sans_commande: bool = True, methode: str = "simple"):
     """Rend (resultats, tuiles).
 
     resultats : 1 ligne par produit EN STOCK, trié du plus au moins risqué à 15 jours ;
     tuiles    : les compteurs de la page d'accueil.
+    methode   : "simple" (niveau x saison, défaut) ou "ml" (prevision.py) pour la demande prévue.
     sans_commande=False ne calcule pas le scénario « sans commande » (deux fois plus rapide).
     """
+    if methode not in METHODES:
+        raise ValueError(f"méthode {methode!r} inconnue : choisir parmi {METHODES}")
     date_ref = pd.Timestamp(date_ref) if date_ref is not None else date_par_defaut(d)
-    rng = np.random.default_rng(graine)
     v = d.ventes
     derniere = v["semaine"].max()
 
-    idx_saison = indices_saisonniers(v)
-    params = parametres_demande(v, idx_saison)
+    demandes = demande_ml(d, date_ref) if methode == "ml" else demande_simple(d, date_ref)
     fiab = fiabilite_fournisseurs(d, date_ref)
     ouvertes = commandes_ouvertes(d, date_ref)
     regles = politique_reappro(v)
@@ -265,19 +312,20 @@ def calculer_risques(d: Donnees, date_ref: pd.Timestamp = None, n_sim: int = 500
     en_rupture = etat["stock_fin"] <= 0
     etat = etat[~en_rupture]
 
+    rng = np.random.default_rng(graine)
     lignes = []
     for code, e in etat.iterrows():
-        p = params[code]
+        moy_j, sigma = demandes[code]
         cmds = ouvertes[ouvertes["code_produit"] == code]
-        commun = dict(stock0=e["stock_fin"], p=p, commandes=cmds,
+        commun = dict(stock0=e["stock_fin"], moy_j_etendue=moy_j, sigma_sem=sigma, commandes=cmds,
                       fiab_f=fiab.get(e["code_fournisseur"], FOURNISSEUR_INCONNU),
-                      date_ref=date_ref, idx_saison=idx_saison, n_sim=n_sim, rng=rng)
+                      date_ref=date_ref, n_sim=n_sim, rng=rng)
         pr_sans = simuler_produit(**commun)[0] if sans_commande else {}
         r = regles.loc[code]
         pr_avec, j_med = simuler_produit(**commun, regle=(r["couv_commande"], r["couv_cible"]),
                                          delai_j=int(e["delai_standard_sem"]) * 7,
                                          colis=int(e["conditionnement"]))
-        conso_j = p["niveau"] / 7
+        conso_j = float(moy_j[:28].mean())          # demande moyenne prévue sur les 4 prochaines semaines
         lignes.append({
             "code_produit": code, "libelle": e["libelle"], "categorie": e["categorie"],
             "marque": e["marque"], "fournisseur": e["code_fournisseur"],
@@ -294,6 +342,7 @@ def calculer_risques(d: Donnees, date_ref: pd.Timestamp = None, n_sim: int = 500
     res = pd.DataFrame(lignes).sort_values(f"proba_rupture_{HORIZONS[0]}j", ascending=False)
     tuiles = {
         "date_calcul": str(date_ref.date()),
+        "methode_demande": methode,
         "ruptures_actuelles": int(en_rupture.sum()),
         **{f"rupture_probable_{h}j": int((res[f"proba_rupture_{h}j"] >= SEUIL_PROBABLE).sum()) for h in HORIZONS},
         **{f"a_surveiller_{h}j": int(res[f"risque_{h}j"].eq("à surveiller").sum()) for h in HORIZONS},

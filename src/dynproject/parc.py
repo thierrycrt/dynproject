@@ -1,4 +1,4 @@
-"""Indicateurs de tout le parc d'écrans : la page ventes_TGs (scripts/ventes_tgs.py).
+"""Indicateurs de tout le parc d'écrans : la page ventes_TGs (scripts/moy_ventes_tgs.py).
 
 Point d'entrée : performance_parc(etoile, nb). On appelle fiche_emplacement() pour chaque emplacement
 et on additionne : les chiffres d'une TG sont donc ceux de sa fiche.

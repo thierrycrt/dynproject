@@ -1,4 +1,4 @@
-"""Indicateurs d'un emplacement (une TG ou la vitrine) : la fiche emplacement (scripts/fiche_emplacement.py).
+"""Indicateurs d'un emplacement (une TG ou la vitrine) : la fiche emplacement (scripts/moy_fiche_emplacement.py).
 
 Point d'entrée : fiche_emplacement(etoile, id_emplacement). Rien n'est recalculé ici : pour chaque
 produit passé sur l'emplacement, on reprend sa série et sa référence de produit.py, puis on agrège.
@@ -36,6 +36,15 @@ def semaines_emplacement(etoile: Etoile, diffusions: pd.DataFrame, nb: int):
     sem["moy_hors"] = sem["code_produit"].map(moy_hors)
     sem["ok"] = sem["rupture"].eq(0)
     return sem, series
+
+
+def _semaines_par_emplacement(etoile: Etoile) -> pd.DataFrame:
+    """Toutes les semaines diffusées (semaine, produit, emplacement), calculées une seule fois."""
+    def calcul():
+        d = etoile.diffusions
+        lignes = [semaines_en_diffusion(g).assign(id_emplacement=e) for e, g in d.groupby("id_emplacement")]
+        return pd.concat(lignes, ignore_index=True)
+    return etoile.memo(("semaines_par_emplacement",), calcul)
 
 
 def _agreger_produit(g: pd.DataFrame) -> pd.Series:
@@ -121,7 +130,8 @@ def fiche_emplacement(etoile: Etoile, id_emplacement: str, nb: int = 52) -> dict
                       .merge(diff[["id_diffusion", "code_produit"]], on="id_diffusion")
                       .merge(etoile.produits[["code_produit", "libelle"]], on="code_produit")
                       .sort_values(["date_debut", "code_produit"]).reset_index(drop=True))
-        ailleurs = semaines_en_diffusion(etoile.diffusions[etoile.diffusions["id_emplacement"] != id_emplacement])
+        ailleurs = _semaines_par_emplacement(etoile)
+        ailleurs = ailleurs[ailleurs["id_emplacement"] != id_emplacement]
         ailleurs = set(zip(ailleurs["semaine"], ailleurs["code_produit"]))
         diffusions["aussi_ailleurs"] = [any((d + k * SEMAINE, c) in ailleurs for k in range(n)) for d, c, n in
                                         zip(diffusions["date_debut"], diffusions["code_produit"],

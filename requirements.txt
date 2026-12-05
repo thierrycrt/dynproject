@@ -1,12 +1,9 @@
-# Dépendances directes du projet (pas un « pip freeze »).
-# Installation : pip install -r requirements.txt
-pandas>=2.2
-numpy>=1.26
-scikit-learn>=1.5   # prévision de la demande (scripts/predic_ventes.py)
-pytest>=8
-jinja2>=3.1
+# Les dépendances sont déclarées une seule fois, dans pyproject.toml.
+# Installation (dans le .venv) :
+#   pip install -r requirements.txt        -> le projet + les outils de développement (pytest, ruff)
+#   pip install -e ".[dev,app]"            -> idem + l'interface Streamlit (app/)
+-e .[dev]
 
 # Étapes suivantes : à décommenter quand le code qui les utilise sera ajouté
-# streamlit>=1.40      # interface (app/)
 # xgboost>=2.1
 # mlflow>=2.17

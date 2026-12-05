@@ -2,6 +2,8 @@
 
 Les produits déjà en rupture sont exclus du calcul : ils sont seulement comptés dans
 « ruptures_actuelles ». La méthode est décrite dans src/dynproject/rupture.py.
+Demande prévue : --methode simple (défaut, niveau récent x saisonnalité) ou --methode ml
+(le modèle de prevision.py). Le backtest montre que ml ne fait pas mieux ici : voir rupture.py.
 
 Écrit dans out/rupture/ :
   risques_rupture.csv          1 ligne par produit en stock, du plus au moins risqué
@@ -10,6 +12,7 @@ Les produits déjà en rupture sont exclus du calcul : ils sont seulement compt�
 Usage :
   python scripts/risque_rupture.py
   python scripts/risque_rupture.py --date-ref 2026-11-16 --simulations 5000
+  python scripts/risque_rupture.py --methode ml
 """
 import argparse
 import json
@@ -30,18 +33,22 @@ def main() -> None:
     p.add_argument("--date-ref", help="date de calcul (défaut : semaine suivant la dernière semaine connue)")
     p.add_argument("--simulations", type=int, default=5000, help="scénarios simulés par produit (défaut : 5000)")
     p.add_argument("--graine", type=int, default=42, help="graine du tirage aléatoire (défaut : 42)")
+    p.add_argument("--methode", choices=rupture.METHODES, default="simple",
+                   help="prévision de la demande : simple (défaut) ou ml (modèle de prevision.py)")
     args = p.parse_args()
     sortie = config.DOSSIER_OUT / "rupture"
 
     donnees = rupture.charger_donnees(charger_etoile())
-    res, tuiles = rupture.calculer_risques(donnees, args.date_ref, args.simulations, args.graine)
+    res, tuiles = rupture.calculer_risques(donnees, args.date_ref, args.simulations, args.graine,
+                                           methode=args.methode)
 
     chemin_csv = ecrire_csv(res, sortie / "risques_rupture.csv")
     chemin_json = sortie / "risques_rupture_tuiles.json"
     chemin_json.write_text(json.dumps(tuiles, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(f"Date de calcul : {tuiles['date_calcul']}  |  {len(res)} produits en stock évalués  |  "
-          f"{tuiles['ruptures_actuelles']} déjà en rupture (exclus)  |  {args.simulations} simulations/produit")
+          f"{tuiles['ruptures_actuelles']} déjà en rupture (exclus)  |  {args.simulations} simulations/produit  |  "
+          f"demande : {args.methode}")
     print(json.dumps(tuiles, ensure_ascii=False, indent=2))
     cols = ["code_produit", "libelle", "stock_actuel", "couverture_jours"] + \
            [f"proba_rupture_{h}j" for h in rupture.HORIZONS]

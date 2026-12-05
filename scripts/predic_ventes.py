@@ -52,7 +52,7 @@ def main() -> None:
     # ------------------------------------------------------------------------------------------------
     etape(2, "Construire la table d'apprentissage")
     x = prevision.table_apprentissage(etoile)
-    print(f"Une ligne = (produit, semaine d'origine t, horizon h) ; la cible = la demande en t + h, h = 1 à 4.")
+    print("Une ligne = (produit, semaine d'origine t, horizon h) ; la cible = la demande en t + h, h = 1 à 4.")
     print(f"{len(x):,} lignes. Les 56 premières semaines de chaque produit sont écartées : il faut un an")
     print("d'historique pour calculer les variables « l'an dernier ».")
     print("\nVariables d'entrée (toutes connues à la fin de la semaine t, sauf la promo planifiée) :")
@@ -84,7 +84,8 @@ def main() -> None:
     print("  naïf                   = la demande de la dernière semaine connue")
     print("  moyenne 4 semaines     = la moyenne des 4 dernières semaines")
     print("  naïf saisonnier recalé = la règle de reference.py (l'an dernier x tendance)")
-    print("Mesures : MAE = erreur moyenne en unités ; WAPE = erreur totale / volume total ; biais = sur- ou sous-estimation.")
+    print("Mesures : MAE = erreur moyenne en unités ; WAPE = erreur totale / volume total ; "
+          "biais = sur- ou sous-estimation.")
     previsions_test = {**prevision.references(test),
                        "modèle": pd.Series(m.predict(prevision.matrice(test)), index=test.index)}
     evaluation = prevision.evaluer(test, previsions_test).round(2)
