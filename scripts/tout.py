@@ -9,7 +9,7 @@ Usage :
   python scripts/tout.py                              (les 3 pharmacies)
   python scripts/tout.py --pharmacie PH01 PH02        (seulement ces pharmacies)
   python scripts/tout.py --rapide                     (prévision sans l'importance des variables)
-  python scripts/tout.py --sans-prevision             (saute la prévision, l'étape la plus longue)
+  u             (saute la prévision, l'étape la plus longue)
   python scripts/tout.py --sans-build                 (garde la base déjà construite)
   python scripts/tout.py --ouvrir                     (ouvre la page du parc et la tuile de chaque pharmacie)
 """
