@@ -3,10 +3,12 @@
 La page contient les indicateurs cumulés, un graphique en barres par produit (vendu vs référence
 sans écran), l'occupation semaine par semaine, le tableau des diffusions et des points d'attention.
 
+Un fichier par pharmacie : out/fiche_<emplacement>_<code>_<nom de la pharmacie>.html
+
 Usage :
-  python scripts/moy_fiche_emplacement.py --liste                 (emplacements disponibles)
-  python scripts/moy_fiche_emplacement.py --emplacement TG10 --ouvrir
-  python scripts/moy_fiche_emplacement.py --tous                  (une page par emplacement)
+  python scripts/moy_fiche_emplacement.py --liste                 (têtes de gondole de PH01)
+  python scripts/moy_fiche_emplacement.py --pharmacie PH02 --emplacement TG10 --ouvrir
+  python scripts/moy_fiche_emplacement.py --pharmacie PH03 --tous (une page par tête de gondole)
 """
 import argparse
 import sys
@@ -18,7 +20,7 @@ except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from dynproject import config, pages
-from dynproject.chargement import charger_etoile
+from dynproject.chargement import ajouter_option_pharmacie, charger_etoile
 from dynproject.emplacement import fiche_emplacement
 
 
@@ -31,9 +33,11 @@ def main() -> None:
     g.add_argument("--liste", action="store_true", help="affiche les emplacements et s'arrête")
     p.add_argument("--nb", type=int, default=52, help="nombre de semaines analysées (défaut : 52)")
     p.add_argument("--ouvrir", action="store_true", help="ouvre la ou les pages dans le navigateur")
+    ajouter_option_pharmacie(p)
     args = p.parse_args()
 
-    etoile = charger_etoile()
+    etoile = charger_etoile(args.pharmacie)
+    print(f"Pharmacie : {etoile.libelle}")
     if args.liste:
         print(etoile.emplacements.to_string(index=False))
         return
@@ -46,7 +50,8 @@ def main() -> None:
             continue
         k = f["kpi"]
         ecart = f"{k['ecart_reference_%']:+d} %" if k["ecart_reference_%"] is not None else "—"
-        chemin = pages.page_emplacement(f, config.DOSSIER_OUT / f"fiche_{f['id_emplacement']}.html")
+        chemin = pages.page_emplacement(f, config.DOSSIER_OUT / f"fiche_{f['id_emplacement']}_{etoile.suffixe}.html",
+                                        etoile.libelle)
         print(f"{f['id_emplacement']} {f['emplacement']['libelle']} : {k['nb_produits']} produits, "
               f"{k['nb_diffusions']} diffusions, occupation {k['taux_occupation_%']} %, "
               f"{k['qte_vendue']:,} unités, écart vs référence {ecart}\n  Page : {chemin}")

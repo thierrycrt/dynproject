@@ -2,6 +2,7 @@
 
 L'interface ne calcule rien elle-même : elle appelle les fonctions du moteur (src/dynproject),
 exactement comme les scripts. Elle lit la base construite par scripts/build_star.py.
+La pharmacie analysée se choisit dans la barre latérale (comme --pharmacie dans les scripts).
 
 Lancement (depuis la racine du projet, dans le .venv) :
   pip install -e ".[app]"
@@ -28,20 +29,24 @@ st.set_page_config(page_title="Dynamics — parapharmacie", layout="wide")
 PERIODES = {"3 derniers mois": 13, "6 derniers mois": 26, "12 derniers mois": 52, "24 derniers mois": 104}
 
 
-# ---------- Données (chargées une fois, gardées en mémoire par Streamlit) ----------
+# ---------- Données (chargées une fois par pharmacie, gardées en mémoire par Streamlit) ----------
 @st.cache_resource
+def etoile_de(pharmacie: str):
+    return charger_etoile(pharmacie)
+
+
 def etoile():
-    return charger_etoile()
+    return etoile_de(st.session_state["pharmacie"])
 
 
 @st.cache_data
-def parc(nb: int, cout: float):
-    return performance_parc(etoile(), nb, cout)
+def parc(pharmacie: str, nb: int, cout: float):
+    return performance_parc(etoile_de(pharmacie), nb, cout)
 
 
 @st.cache_data
-def risques(methode: str, n_sim: int):
-    return rupture.calculer_risques(rupture.charger_donnees(etoile()), n_sim=n_sim, methode=methode)
+def risques(pharmacie: str, methode: str, n_sim: int):
+    return rupture.calculer_risques(rupture.charger_donnees(etoile_de(pharmacie)), n_sim=n_sim, methode=methode)
 
 
 def kpis(valeurs: dict) -> None:
@@ -63,7 +68,7 @@ def page_rupture() -> None:
     n_sim = c2.select_slider("Simulations par produit", [500, 1000, 2000, 5000], value=1000)
     horizon = c3.selectbox("Horizon", rupture.HORIZONS, format_func=lambda h: f"{h} jours")
     with st.spinner("Simulation en cours…"):
-        res, t = risques(methode, n_sim)
+        res, t = risques(st.session_state["pharmacie"], methode, n_sim)
     st.caption(f"Calcul du {t['date_calcul']} · {len(res)} produits en stock évalués · "
                f"les produits déjà en rupture ne sont pas évalués")
     kpis({"Déjà en rupture": t["ruptures_actuelles"],
@@ -85,7 +90,7 @@ def page_produit() -> None:
     produits = e.produits.set_index("code_produit")["libelle"]
     c1, c2 = st.columns([3, 1])
     code = c1.selectbox("Produit", produits.index, format_func=lambda c: f"{c} — {produits[c]}",
-                        index=list(produits.index).index("PARA0013"))
+                        index=list(produits.index).index(e.produit_le_plus_diffuse()))
     nb = c2.selectbox("Période", list(PERIODES.values()), index=2,
                       format_func=lambda n: next(k for k, v in PERIODES.items() if v == n))
     f = fiche_produit(e, code, nb)
@@ -124,7 +129,7 @@ def page_parc() -> None:
     libelle = c1.radio("Période", list(PERIODES), index=2, horizontal=True)
     cout = c2.number_input("Coût d'une semaine-produit (€)", value=config.COUT_SEMAINE_DIFFUSION, step=10.0,
                            help="Hypothèse : aucun coût d'écran dans les données")
-    p = parc(PERIODES[libelle], cout)
+    p = parc(st.session_state["pharmacie"], PERIODES[libelle], cout)
     k = p["kpi"]
     kpis({"CA additionnel": f"{k['ca_additionnel']:,.0f} €".replace(",", " "),
           "Évolution du CA": pct(k["evolution_ca_%"]),
@@ -138,5 +143,9 @@ def page_parc() -> None:
 
 PAGES = {"Risque de rupture": page_rupture, "Fiche produit": page_produit,
          "Fiche emplacement": page_emplacement, "Parc d'écrans": page_parc}
+st.sidebar.selectbox("Pharmacie", config.PHARMACIES, key="pharmacie",
+                     format_func=lambda c: etoile_de(c).libelle,
+                     help="PH03 est la pharmacie test (chiffres réguliers) : à exclure des présentations")
 choix = st.sidebar.radio("Dynamics", list(PAGES))
+st.caption(etoile().libelle)
 PAGES[choix]()

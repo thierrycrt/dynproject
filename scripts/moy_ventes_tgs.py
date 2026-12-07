@@ -5,8 +5,11 @@
   - Perf mois par mois : CA additionnel empilé par écran.
 Un sélecteur bascule entre 3, 6, 12 et 24 derniers mois (tout est calculé à l'avance).
 
+Un fichier par pharmacie : out/ventes_TGs_<code>_<nom de la pharmacie>.html
+
 Usage :
-  python scripts/moy_ventes_tgs.py --ouvrir
+  python scripts/moy_ventes_tgs.py --ouvrir                      (PH01)
+  python scripts/moy_ventes_tgs.py --pharmacie PH02 --ouvrir
   python scripts/moy_ventes_tgs.py --cout-semaine 150      (coût d'une semaine-produit à l'écran : hypothèse)
 """
 import argparse
@@ -19,7 +22,7 @@ except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from dynproject import config, pages
-from dynproject.chargement import charger_etoile
+from dynproject.chargement import ajouter_option_pharmacie, charger_etoile
 from dynproject.parc import performance_parc
 
 PERIODES = [("3 derniers mois", 13), ("6 derniers mois", 26), ("12 derniers mois", 52), ("24 derniers mois", 104)]
@@ -31,9 +34,11 @@ def main() -> None:
                    help="coût d'une semaine de diffusion d'un produit, en € "
                         f"(défaut : {config.COUT_SEMAINE_DIFFUSION:g})")
     p.add_argument("--ouvrir", action="store_true", help="ouvre la page dans le navigateur")
+    ajouter_option_pharmacie(p)
     args = p.parse_args()
 
-    etoile = charger_etoile()
+    etoile = charger_etoile(args.pharmacie)
+    print(f"Pharmacie : {etoile.libelle}")
     perfs = []
     for libelle, nb in PERIODES:
         perf = performance_parc(etoile, nb, args.cout_semaine)
@@ -47,7 +52,7 @@ def main() -> None:
         print(f"  {r['id_emplacement']:6} {r['libelle'][:26]:<26} {r['nb_campagnes']:>3} campagnes  "
               f"gain {r['gain_moyen_%']:+6.1f} %  CA additionnel {r['ca_additionnel']:>9,.0f} €  "
               f"rentabilité x{r['rentabilite']:.1f}")
-    chemin = pages.page_parc(perfs, config.DOSSIER_OUT / "ventes_TGs.html")
+    chemin = pages.page_parc(perfs, config.DOSSIER_OUT / f"ventes_TGs_{etoile.suffixe}.html", pharmacie=etoile.libelle)
     print(f"\nPage : {chemin}")
     if args.ouvrir:
         pages.ouvrir(chemin)

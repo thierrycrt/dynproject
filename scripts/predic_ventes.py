@@ -1,15 +1,16 @@
 """Prévision de la demande des 4 prochaines semaines, pour chaque produit, expliquée étape par étape.
 
-Le script affiche ce qu'il fait à chaque étape, puis écrit dans out/prevision/ :
-  evaluation.csv             erreur de chaque méthode, par horizon, sur les 52 dernières semaines
-  evaluation_categories.csv  erreur du modèle par catégorie
-  importance_variables.csv   quelles variables le modèle utilise le plus
-  previsions.csv             la demande prévue des 4 semaines qui suivent les données
+Le script affiche ce qu'il fait à chaque étape, puis écrit dans out/prevision/, un fichier par pharmacie
+(<code>_<nom>, ex. PH01_Pharmacie_du_Centre) :
+  evaluation_<code>_<nom>.csv             erreur de chaque méthode, par horizon, sur les 52 dernières semaines
+  evaluation_categories_<code>_<nom>.csv  erreur du modèle par catégorie
+  importance_variables_<code>_<nom>.csv   quelles variables le modèle utilise le plus
+  previsions_<code>_<nom>.csv             la demande prévue des 4 semaines qui suivent les données
 
 Usage :
-  python scripts/predic_ventes.py
-  python scripts/predic_ventes.py --semaines-test 26        (évaluer sur les 26 dernières semaines)
-  python scripts/predic_ventes.py --rapide                  (sans le calcul d'importance des variables)
+  python scripts/predic_ventes.py                                     (PH01)
+  python scripts/predic_ventes.py --pharmacie PH02 --semaines-test 26 (évaluer sur les 26 dernières semaines)
+  python scripts/predic_ventes.py --pharmacie PH03 --rapide           (sans l'importance des variables)
 """
 import argparse
 import sys
@@ -24,7 +25,7 @@ import pandas as pd
 from sklearn.inspection import permutation_importance
 
 from dynproject import config, prevision
-from dynproject.chargement import charger_etoile, ecrire_csv
+from dynproject.chargement import ajouter_option_pharmacie, charger_etoile, ecrire_csv
 from dynproject.diffusions import SEMAINE
 
 
@@ -36,14 +37,16 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--semaines-test", type=int, default=52, help="semaines gardées pour le test (défaut : 52)")
     p.add_argument("--rapide", action="store_true", help="ne calcule pas l'importance des variables")
+    ajouter_option_pharmacie(p)
     args = p.parse_args()
     sortie = config.DOSSIER_OUT / "prevision"
     pd.set_option("display.width", 200)
 
     # ------------------------------------------------------------------------------------------------
     etape(1, "Charger les données")
-    etoile = charger_etoile()
+    etoile = charger_etoile(args.pharmacie)
     v = etoile.ventes
+    print(f"Pharmacie : {etoile.libelle}")
     print(f"{len(v):,} lignes (produit x semaine) · {v['code_produit'].nunique()} produits · "
           f"du {v['semaine'].min().date()} au {v['semaine'].max().date()}")
     print("On prévoit la colonne `demande` et non `qte_vendue` : pendant une rupture, les ventes sont")
@@ -119,7 +122,7 @@ def main() -> None:
                       .sort_values("hausse_MAE", ascending=False).round(3))
         for _, r in importance.head(8).iterrows():
             print(f"  {r['variable']:18} +{r['hausse_MAE']:.2f} unité d'erreur si on la mélange")
-        ecrire_csv(importance, sortie / "importance_variables.csv")
+        ecrire_csv(importance, sortie / f"importance_variables_{etoile.suffixe}.csv")
 
     # ------------------------------------------------------------------------------------------------
     etape(7, "Prévoir les 4 prochaines semaines")
@@ -136,16 +139,18 @@ def main() -> None:
     resultat["prevision"] = resultat["prevision"].round(1)
     print(f"Semaines prévues : {', '.join(str(d.date()) for d in sorted(resultat['semaine_cible'].unique()))}")
     total = resultat.groupby("semaine_cible")["prevision"].sum().round()
-    print("Demande totale prévue (200 produits) : " + " · ".join(f"{d.date()} : {q:,.0f}" for d, q in total.items()))
-    print("\nExemple, 3 produits :")
-    exemple = resultat[resultat["code_produit"].isin(["PARA0013", "PARA0031", "PARA0081"])]
+    print(f"Demande totale prévue ({resultat['code_produit'].nunique()} produits) : "
+          + " · ".join(f"{d.date()} : {q:,.0f}" for d, q in total.items()))
+    print("\nExemple, les 3 produits à la plus forte demande prévue :")
+    top3 = resultat.groupby("code_produit")["prevision"].sum().nlargest(3).index
+    exemple = resultat[resultat["code_produit"].isin(top3)]
     print(exemple.pivot_table(index=["code_produit", "libelle"], columns="horizon", values="prevision")
           .to_string(float_format=lambda f: f"{f:6.1f}"))
 
     # ------------------------------------------------------------------------------------------------
-    ecrire_csv(evaluation, sortie / "evaluation.csv")
-    ecrire_csv(par_cat.reset_index(), sortie / "evaluation_categories.csv")
-    ecrire_csv(resultat, sortie / "previsions.csv")
+    ecrire_csv(evaluation, sortie / f"evaluation_{etoile.suffixe}.csv")
+    ecrire_csv(par_cat.reset_index(), sortie / f"evaluation_categories_{etoile.suffixe}.csv")
+    ecrire_csv(resultat, sortie / f"previsions_{etoile.suffixe}.csv")
     print(f"\nFichiers écrits dans {sortie}")
 
 

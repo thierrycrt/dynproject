@@ -79,8 +79,9 @@ def ouvrir(chemin: Path) -> bool:
     return ok
 
 
-def _ecrire(modele: str, donnees: dict, chemin: Path) -> Path:
-    html = ENV.get_template(modele).render(donnees=donnees)
+def _ecrire(modele: str, donnees: dict, chemin: Path, pharmacie: str = "") -> Path:
+    """pharmacie : « PH01 · Pharmacie du Centre », affiché dans le titre de la page."""
+    html = ENV.get_template(modele).render(donnees=donnees, pharmacie=pharmacie)
     chemin = Path(chemin)
     chemin.parent.mkdir(parents=True, exist_ok=True)
     chemin.write_text(html, encoding="utf-8")
@@ -88,7 +89,7 @@ def _ecrire(modele: str, donnees: dict, chemin: Path) -> Path:
 
 
 # ---------- Fiche produit ----------
-def page_produit(fiche: dict, chemin: Path) -> Path:
+def page_produit(fiche: dict, chemin: Path, pharmacie: str = "") -> Path:
     """fiche = produit.fiche_produit(...)."""
     donnees = {
         "code": fiche["code"], "produit": fiche["produit"], "kpi": fiche["kpi"], "nb_apres": fiche["nb_apres"],
@@ -109,11 +110,11 @@ def page_produit(fiche: dict, chemin: Path) -> Path:
                         "vitrine": r["type_emplacement"] == "Vitrine"}
                        for _, r in fiche["diffusions"].iterrows()],
     }
-    return _ecrire("fiche_produit.html.j2", donnees, chemin)
+    return _ecrire("fiche_produit.html.j2", donnees, chemin, pharmacie)
 
 
 # ---------- Fiche emplacement ----------
-def page_emplacement(fiche: dict, chemin: Path) -> Path:
+def page_emplacement(fiche: dict, chemin: Path, pharmacie: str = "") -> Path:
     """fiche = emplacement.fiche_emplacement(...)."""
     debut, fin = fiche["periode"]
     pp, sem, diff = fiche["par_produit"], fiche["semaines"], fiche["diffusions"]
@@ -146,11 +147,11 @@ def page_emplacement(fiche: dict, chemin: Path) -> Path:
              "promo": bool(r["promo"]), "rupture": bool(r["rupture"]), "ailleurs": bool(r["aussi_ailleurs"])}
             for _, r in diff.iterrows()],
     }
-    return _ecrire("fiche_emplacement.html.j2", donnees, chemin)
+    return _ecrire("fiche_emplacement.html.j2", donnees, chemin, pharmacie)
 
 
 # ---------- Tout le parc ----------
-def page_parc(perfs: list, chemin: Path, periode_defaut: int = 52) -> Path:
+def page_parc(perfs: list, chemin: Path, periode_defaut: int = 52, pharmacie: str = "") -> Path:
     """perfs = liste de (libellé de période, parc.performance_parc(...)).
 
     Toutes les périodes sont embarquées : le sélecteur de la page bascule sans recalcul.
@@ -178,11 +179,11 @@ def page_parc(perfs: list, chemin: Path, periode_defaut: int = 52) -> Path:
         })
     donnees = {"periodes": periodes, "couleurs": dict(zip(top, PALETTE)), "couleur_autres": COULEUR_AUTRES,
                "ordre_series": top + ["AUTRES"]}
-    return _ecrire("ventes_tgs.html.j2", donnees, chemin)
+    return _ecrire("ventes_tgs.html.j2", donnees, chemin, pharmacie)
 
 
 # ---------- Tuile « Couverture produits à risque » ----------
-def page_tuile(selection: pd.DataFrame, chemin: Path, horizon: int, compteurs: dict) -> Path:
+def page_tuile(selection: pd.DataFrame, chemin: Path, horizon: int, compteurs: dict, pharmacie: str = "") -> Path:
     """selection = rupture.selection_tuile(...) ; compteurs = les tuiles de rupture.calculer_risques(...)."""
     lignes = []
     for _, p in selection.iterrows():
@@ -199,7 +200,7 @@ def page_tuile(selection: pd.DataFrame, chemin: Path, horizon: int, compteurs: d
         })
     date_calcul = pd.Timestamp(compteurs["date_calcul"]).strftime("%d/%m/%Y")
     tuile = {
-        "titre": "Couverture produits à risque",
+        "titre": "Couverture produits à risque" + (f" — {pharmacie}" if pharmacie else ""),
         "sous_titre": (f"Jours de stock restants · risque à {horizon} j · calcul du {date_calcul} · "
                        f"{compteurs[f'rupture_probable_{horizon}j']} probable(s), "
                        f"{compteurs[f'a_surveiller_{horizon}j']} à surveiller · "

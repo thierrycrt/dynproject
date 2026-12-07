@@ -2,9 +2,9 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Fiche produit — ventes et diffusions</title>
+<title>Fiche produit — ventes et diffusions{% if pharmacie is defined and pharmacie %} — {{ pharmacie }}{% endif %}</title>
 <style>
-  :root { --diff:#2453c4; --apres:#7d9fe0; --hors:#cad7f1; --orange:#e8913f; --bande:#fdeedd;
+  :root { --diff:#2453c4; --hors:#cad7f1; --orange:#e8913f; --bande:#fdeedd;
           --ref:#a8442a; --texte:#1f2430; --gris:#6b7280; --grille:#eceef2; --fond:#f4f5f7;
           --vert:#1a7f4b; --rouge:#c0262d; }
   * { box-sizing:border-box; }
@@ -49,6 +49,7 @@
 <div class="page">
 
   <div class="carte">
+    {% if pharmacie is defined and pharmacie %}<div class="sous-titre pharmacie">{{ pharmacie }}</div>{% endif %}
     <h1 id="titre"></h1>
     <div class="sous-titre" id="identite"></div>
   </div>
@@ -63,7 +64,6 @@
       </div>
       <div class="legende">
         <span><i class="carre" style="background:var(--diff)"></i>Semaine diffusée</span>
-        <span><i class="carre" style="background:var(--apres)"></i><b id="leg-apres" style="font-weight:400"></b></span>
         <span><i class="carre" style="background:var(--hors)"></i>Hors diffusion</span>
         <span><i class="tirets"></i>Référence sans écran</span>
       </div>
@@ -161,9 +161,9 @@ document.getElementById("kpis").innerHTML = kpis.map(k =>
 (function graphiqueHebdo() {
   const svg = document.getElementById("g-hebdo");
   const W = 1150, H = 420, M = {haut: 64, droite: 8, bas: 34, gauche: 40};
-  const couleur = {diffusee: "var(--diff)", apres: "var(--apres)", hors: "var(--hors)"};
+  // les semaines qui suivent une diffusion s'affichent comme les semaines hors diffusion (pas de couleur propre)
+  const couleur = {diffusee: "var(--diff)", apres: "var(--hors)", hors: "var(--hors)"};
   const libStatut = {diffusee: "semaine diffusée", apres: `${D.nb_apres} semaines après diffusion`, hors: "hors diffusion"};
-  document.getElementById("leg-apres").textContent = `${D.nb_apres} semaines après`;
 
   const n = D.semaines.length;
   const pw = W - M.gauche - M.droite, ph = H - M.haut - M.bas;

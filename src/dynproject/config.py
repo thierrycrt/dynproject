@@ -15,11 +15,17 @@ DOSSIER_PROCESSED = RACINE / "data" / "processed"  # silver : schéma en étoile
 DOSSIER_OUT = RACINE / "out"                       # restitution : pages HTML
 BASE_DONNEES = DOSSIER_PROCESSED / "dynamics.db"   # le schéma en étoile dans une base SQLite
 
-# Données brutes de la version 2 (générées par simulation/generer_donnees_v2.py)
-FICHIER_HISTORIQUE = DOSSIER_RAW / "historique_parapharmacie_5ans_v2.csv"
-FICHIER_TG_COMPACT = DOSSIER_RAW / "tg_compact_v2.txt"
-FICHIER_TETES_DE_GONDOLE = DOSSIER_RAW / "tetes_de_gondole.csv"     # quelles TG existent
-FICHIER_DIFFUSIONS_VITRINE = DOSSIER_RAW / "diffusions_vitrine.csv"
+# Données brutes : 3 pharmacies, 15 fichiers sources (générés par simulation/generer_3PH_historique5ans.py)
+DOSSIER_SOURCES = DOSSIER_RAW / "3PH_historique5ans"
+# Les anciennes données v2 (une seule pharmacie) sont archivées dans data/raw/v1.5 : elles ne servent
+# plus qu'à simulation/generer_3PH_historique5ans.py (catalogue, saisonnalité, niveaux de demande).
+DOSSIER_RAW_V2 = DOSSIER_RAW / "v1.5"
+
+# ---------- Pharmacies ----------
+# Chaque analyse porte sur UNE pharmacie (option --pharmacie des scripts). PH03 est la pharmacie test
+# (chiffres réguliers, sert à contrôler les scripts) : à exclure des présentations.
+PHARMACIES = ("PH01", "PH02", "PH03")
+PHARMACIE_DEFAUT = "PH01"
 
 # ---------- Format des CSV (format français) ----------
 CSV_SEP = ";"

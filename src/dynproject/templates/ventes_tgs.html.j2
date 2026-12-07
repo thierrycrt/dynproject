@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Statistiques de ventes sur écrans Pulse</title>
+<title>Statistiques de ventes sur écrans Pulse{% if pharmacie is defined and pharmacie %} — {{ pharmacie }}{% endif %}</title>
 <style>
   :root { --bleu:#1f4fa3; --bleu-clair:#e8eefb; --texte:#1f2430; --gris:#6b7280; --gris-clair:#9aa1ab;
           --grille:#eceef2; --fond:#f3f5f8; --vert:#1a7f4b; --vert-fond:#e3f6ea; --orange:#b4541a; --orange-fond:#fdeedd;
@@ -65,7 +65,7 @@
 </head>
 <body>
 <header><div class="contenu">
-  <h1>Statistiques de Ventes sur écrans Pulse</h1>
+  <h1>Statistiques de Ventes sur écrans Pulse{% if pharmacie is defined and pharmacie %} — {{ pharmacie }}{% endif %}</h1>
   <div class="sous">Analyse de l'impact merchandising</div>
 </div></header>
 

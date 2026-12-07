@@ -1,0 +1,4 @@
+code_pharmacie;nom;type;adresse;code_postal;ville;nb_caisses
+PH01;Pharmacie du Centre;standard;12 place de la République;69002;Lyon;3
+PH02;Pharmacie des Tilleuls;standard;4 allée des Tilleuls;69500;Bron;2
+PH03;Pharmacie Test;controle;1 rue du Contrôle;69000;Lyon;1

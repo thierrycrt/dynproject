@@ -14,8 +14,8 @@ Dates testées : tous les trimestres à partir de septembre 2023. La méthode ml
 les deux méthodes sont testées aux mêmes dates pour être comparables.
 
 Usage :
-  python scripts/backtest_rupture.py                         (compare les deux méthodes de demande)
-  python scripts/backtest_rupture.py --methode ml --simulations 500
+  python scripts/backtest_rupture.py                         (PH01, compare les deux méthodes de demande)
+  python scripts/backtest_rupture.py --pharmacie PH02 --methode ml --simulations 500
 """
 import argparse
 import sys
@@ -29,7 +29,7 @@ except ModuleNotFoundError:
 import pandas as pd
 
 from dynproject import rupture
-from dynproject.chargement import charger_etoile
+from dynproject.chargement import ajouter_option_pharmacie, charger_etoile
 
 DEBUT = "2023-09-04"
 
@@ -64,9 +64,12 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--simulations", type=int, default=1000, help="scénarios simulés par produit (défaut : 1000)")
     p.add_argument("--methode", choices=rupture.METHODES, help="une seule méthode (défaut : les deux)")
+    ajouter_option_pharmacie(p)
     args = p.parse_args()
 
-    tout = rupture.charger_donnees(charger_etoile())
+    etoile = charger_etoile(args.pharmacie)
+    print(f"Pharmacie : {etoile.libelle}")
+    tout = rupture.charger_donnees(etoile)
     res = pd.concat([backtest(tout, m, args.simulations) for m in ([args.methode] if args.methode
                                                                    else rupture.METHODES)])
     res["tranche"] = pd.cut(res["p"], [-0.01, 0.05, 0.2, 0.5, 0.8, 1.0])

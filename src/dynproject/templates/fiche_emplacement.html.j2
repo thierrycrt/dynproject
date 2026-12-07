@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Fiche emplacement — ventes des produits diffusés</title>
+<title>Fiche emplacement — ventes des produits diffusés{% if pharmacie is defined and pharmacie %} — {{ pharmacie }}{% endif %}</title>
 <style>
   :root { --ref-gris:#c9ced8; --ref:#a8442a; --texte:#1f2430; --gris:#6b7280; --grille:#eceef2; --fond:#f4f5f7;
           --vert:#1a7f4b; --rouge:#c0262d; --orange-txt:#b4541a; --bleu:#2453c4; }
@@ -42,6 +42,7 @@
 <div class="page">
 
   <div class="carte">
+    {% if pharmacie is defined and pharmacie %}<div class="sous-titre pharmacie">{{ pharmacie }}</div>{% endif %}
     <h1 id="titre"></h1>
     <div class="sous-titre" id="identite"></div>
   </div>

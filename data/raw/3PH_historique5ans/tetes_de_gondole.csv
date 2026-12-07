@@ -1,0 +1,31 @@
+code_pharmacie;id_emplacement;categorie;libelle
+PH01;TG03;Bébé;TG Bébé
+PH01;TG04;Capillaire;TG Capillaire
+PH01;TG05;Compléments alimentaires;TG Compléments alimentaires
+PH01;TG06;Corps & hygiène;TG Corps & hygiène
+PH01;TG07;Hygiène bucco-dentaire;TG Hygiène bucco-dentaire
+PH01;TG08;Minceur;TG Minceur
+PH01;TG10;Premiers soins;TG Premiers soins
+PH01;TG11;Rhume & hiver;TG Rhume & hiver
+PH01;TG12;Soins visage;TG Soins visage
+PH01;TG13;Solaire;TG Solaire
+PH02;TG03;Bébé;TG Bébé
+PH02;TG04;Capillaire;TG Capillaire
+PH02;TG05;Compléments alimentaires;TG Compléments alimentaires
+PH02;TG06;Corps & hygiène;TG Corps & hygiène
+PH02;TG07;Hygiène bucco-dentaire;TG Hygiène bucco-dentaire
+PH02;TG09;Orthopédie;TG Orthopédie
+PH02;TG10;Premiers soins;TG Premiers soins
+PH02;TG11;Rhume & hiver;TG Rhume & hiver
+PH02;TG12;Soins visage;TG Soins visage
+PH02;TG13;Solaire;TG Solaire
+PH03;TG03;Bébé;TG Bébé
+PH03;TG04;Capillaire;TG Capillaire
+PH03;TG05;Compléments alimentaires;TG Compléments alimentaires
+PH03;TG06;Corps & hygiène;TG Corps & hygiène
+PH03;TG07;Hygiène bucco-dentaire;TG Hygiène bucco-dentaire
+PH03;TG08;Minceur;TG Minceur
+PH03;TG10;Premiers soins;TG Premiers soins
+PH03;TG11;Rhume & hiver;TG Rhume & hiver
+PH03;TG12;Soins visage;TG Soins visage
+PH03;TG13;Solaire;TG Solaire

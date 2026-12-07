@@ -5,14 +5,14 @@ Les produits déjà en rupture sont exclus du calcul : ils sont seulement compt�
 Demande prévue : --methode simple (défaut, niveau récent x saisonnalité) ou --methode ml
 (le modèle de prevision.py). Le backtest montre que ml ne fait pas mieux ici : voir rupture.py.
 
-Écrit dans out/rupture/ :
-  risques_rupture.csv          1 ligne par produit en stock, du plus au moins risqué
-  risques_rupture_tuiles.json  les compteurs des tuiles de la page d'accueil
+Écrit dans out/rupture/, un fichier par pharmacie (<code>_<nom>, ex. PH01_Pharmacie_du_Centre) :
+  risques_rupture_<code>_<nom>.csv          1 ligne par produit en stock, du plus au moins risqué
+  risques_rupture_tuiles_<code>_<nom>.json  les compteurs des tuiles de la page d'accueil
 
 Usage :
-  python scripts/risque_rupture.py
-  python scripts/risque_rupture.py --date-ref 2026-11-16 --simulations 5000
-  python scripts/risque_rupture.py --methode ml
+  python scripts/risque_rupture.py                                  (PH01)
+  python scripts/risque_rupture.py --pharmacie PH02 --date-ref 2026-11-16 --simulations 5000
+  python scripts/risque_rupture.py --pharmacie PH03 --methode ml
 """
 import argparse
 import json
@@ -25,7 +25,7 @@ except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from dynproject import config, rupture
-from dynproject.chargement import charger_etoile, ecrire_csv
+from dynproject.chargement import ajouter_option_pharmacie, charger_etoile, ecrire_csv
 
 
 def main() -> None:
@@ -35,15 +35,19 @@ def main() -> None:
     p.add_argument("--graine", type=int, default=42, help="graine du tirage aléatoire (défaut : 42)")
     p.add_argument("--methode", choices=rupture.METHODES, default="simple",
                    help="prévision de la demande : simple (défaut) ou ml (modèle de prevision.py)")
+    ajouter_option_pharmacie(p)
     args = p.parse_args()
     sortie = config.DOSSIER_OUT / "rupture"
 
-    donnees = rupture.charger_donnees(charger_etoile())
+    etoile = charger_etoile(args.pharmacie)
+    print(f"Pharmacie : {etoile.libelle}")
+    donnees = rupture.charger_donnees(etoile)
     res, tuiles = rupture.calculer_risques(donnees, args.date_ref, args.simulations, args.graine,
                                            methode=args.methode)
 
-    chemin_csv = ecrire_csv(res, sortie / "risques_rupture.csv")
-    chemin_json = sortie / "risques_rupture_tuiles.json"
+    tuiles = {"pharmacie": etoile.pharmacie, "nom_pharmacie": etoile.nom_pharmacie, **tuiles}
+    chemin_csv = ecrire_csv(res, sortie / f"risques_rupture_{etoile.suffixe}.csv")
+    chemin_json = sortie / f"risques_rupture_tuiles_{etoile.suffixe}.json"
     chemin_json.write_text(json.dumps(tuiles, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(f"Date de calcul : {tuiles['date_calcul']}  |  {len(res)} produits en stock évalués  |  "

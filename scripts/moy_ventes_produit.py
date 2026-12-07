@@ -4,9 +4,12 @@ La page contient les indicateurs clés, les ventes semaine par semaine (bandes d
 référence sans écran), les ventes mensuelles, le tableau des diffusions et des points d'attention.
 Le détail s'affiche au survol de la souris.
 
+Un fichier par pharmacie : out/ventes_hebdo_<produit>_<code>_<nom de la pharmacie>.html
+
 Usage :
-  python scripts/moy_ventes_produit.py --produit PARA0013 --ouvrir
-  python scripts/moy_ventes_produit.py --produits PARA0013 PARA0081 PARA0150 --nb 104
+  python scripts/moy_ventes_produit.py --ouvrir                       (PH01, produit le plus diffusé)
+  python scripts/moy_ventes_produit.py --pharmacie PH02 --produit PARA0013 --ouvrir
+  python scripts/moy_ventes_produit.py --pharmacie PH03 --produits PARA0005 PARA0060 --nb 104
 """
 import argparse
 import sys
@@ -18,7 +21,7 @@ except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from dynproject import config, pages
-from dynproject.chargement import charger_etoile
+from dynproject.chargement import ajouter_option_pharmacie, charger_etoile
 from dynproject.produit import fiche_produit
 
 
@@ -34,22 +37,25 @@ def resume(f: dict) -> str:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = p.add_mutually_exclusive_group()
-    g.add_argument("--produit", default="PARA0013", help="code produit (défaut : PARA0013)")
+    g.add_argument("--produit", help="code produit (défaut : le produit le plus diffusé de la pharmacie)")
     g.add_argument("--produits", nargs="+", help="plusieurs codes : une page par produit")
     p.add_argument("--nb", type=int, default=52, help="nombre de semaines affichées (défaut : 52)")
     p.add_argument("--apres", type=int, default=config.SEMAINES_APRES_DIFFUSION,
                    help="semaines « après diffusion » colorées")
     p.add_argument("--ouvrir", action="store_true", help="ouvre la ou les pages dans le navigateur")
+    ajouter_option_pharmacie(p)
     args = p.parse_args()
 
-    etoile = charger_etoile()
-    for code in args.produits or [args.produit]:
+    etoile = charger_etoile(args.pharmacie)
+    print(f"Pharmacie : {etoile.libelle}")
+    for code in args.produits or [args.produit or etoile.produit_le_plus_diffuse()]:
         try:
             fiche = fiche_produit(etoile, code.upper(), args.nb, args.apres)
         except KeyError as e:
             print(f"Ignoré : {e.args[0]}")
             continue
-        chemin = pages.page_produit(fiche, config.DOSSIER_OUT / f"ventes_hebdo_{fiche['code']}.html")
+        chemin = pages.page_produit(fiche, config.DOSSIER_OUT / f"ventes_hebdo_{fiche['code']}_{etoile.suffixe}.html",
+                                    etoile.libelle)
         print(resume(fiche) + f"\n  Page : {chemin}")
         if args.ouvrir:
             pages.ouvrir(chemin)

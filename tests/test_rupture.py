@@ -1,4 +1,4 @@
-"""Tests du risque de rupture (rupture.py) : règles de la simulation et résultats sur les vraies données v2."""
+"""Tests du risque de rupture (rupture.py) : règles de la simulation et résultats sur les vraies données (PH02)."""
 import numpy as np
 import pandas as pd
 import pytest
@@ -56,7 +56,8 @@ def test_niveaux_de_risque():
 # ---------- Vraies données ----------
 @pytest.fixture(scope="module")
 def donnees():
-    return rupture.charger_donnees(etoile_depuis_tables(etl.construire_etoile()[0]))
+    """PH02 : la pharmacie standard qui a des produits en rupture la dernière semaine."""
+    return rupture.charger_donnees(etoile_depuis_tables(etl.construire_etoile()[0], "PH02"))
 
 
 @pytest.fixture(scope="module")
@@ -69,7 +70,7 @@ def test_les_produits_deja_en_rupture_sont_exclus(donnees, calcul):
     v = donnees.ventes
     derniere = v[v["semaine"] == v["semaine"].max()]
     en_rupture = set(derniere.loc[derniere["stock_fin"] <= 0, "code_produit"])
-    assert en_rupture, "les données v2 contiennent des produits en rupture la dernière semaine"
+    assert en_rupture, "PH02 a des produits en rupture la dernière semaine"
     assert not en_rupture & set(res["code_produit"])
     assert tuiles["ruptures_actuelles"] == len(en_rupture)
     assert len(res) + len(en_rupture) == v["code_produit"].nunique()
