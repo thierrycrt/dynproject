@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dynproject · lancer les scripts</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --fond: #f6f7f9; --carte: #ffffff; --texte: #1d2330; --doux: #5f6b7a; --bord: #dde2e8;
+    --accent: #0f766e; --accent-clair: #e6f4f2; --alerte: #b45309; --alerte-clair: #fff4e5;
+    --erreur: #b91c1c; --erreur-clair: #fdecec; --ok: #15803d; --ok-clair: #e8f6ec;
+    --code: #10161f; --code-texte: #d6e2ee; --rayon: 10px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fond); color: var(--texte); }
+  header { background: var(--carte); border-bottom: 1px solid var(--bord); padding: 14px 24px;
+           display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 650; }
+  header h1 span { color: var(--accent); }
+  .etat { display: inline-flex; align-items: center; gap: 6px; color: var(--doux); font-size: 13px; }
+  .point { width: 9px; height: 9px; border-radius: 50%; background: var(--bord); }
+  .point.ok { background: var(--ok); } .point.ko { background: var(--erreur); }
+  header nav { margin-left: auto; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  header nav a { color: var(--accent); text-decoration: none; font-size: 14px; }
+  .cle { display: flex; gap: 6px; align-items: center; }
+  .cle input { width: 190px; }
+  input[type=text], input[type=password], input[type=search] {
+    font: inherit; padding: 7px 10px; border: 1px solid var(--bord); border-radius: 7px; background: #fff; }
+  input:focus { outline: 2px solid var(--accent-clair); border-color: var(--accent); }
+  button { font: inherit; border: 1px solid var(--bord); background: #fff; border-radius: 7px; padding: 7px 12px;
+           cursor: pointer; color: var(--texte); }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.principal { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.danger { color: var(--erreur); }
+  main { display: grid; grid-template-columns: 330px 1fr; gap: 20px; padding: 20px 24px; max-width: 1500px;
+         margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .carte { background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 16px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--doux); margin: 0 0 10px; }
+  #liste input[type=search] { width: 100%; margin-bottom: 12px; }
+  .groupe { margin: 14px 0 6px; font-size: 12px; font-weight: 650; color: var(--doux); }
+  .script { display: block; width: 100%; text-align: left; border: 1px solid transparent; border-radius: 8px;
+            padding: 9px 10px; margin-bottom: 4px; background: none; }
+  .script:hover { background: var(--fond); }
+  .script.actif { background: var(--accent-clair); border-color: var(--accent); }
+  .script b { display: block; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+  .script small { display: block; color: var(--doux); font-size: 12.5px; margin-top: 2px; line-height: 1.35; }
+  .colonne { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  #vide { color: var(--doux); text-align: center; padding: 50px 20px; }
+  .titre-script { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+  .titre-script code { font-size: 16px; font-weight: 650; }
+  .avert { background: var(--alerte-clair); color: var(--alerte); border-radius: 7px; padding: 8px 12px;
+           margin: 10px 0; font-size: 14px; }
+  details { margin: 10px 0; }
+  summary { cursor: pointer; color: var(--accent); font-size: 14px; }
+  pre { margin: 8px 0 0; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, Menlo, Consolas,
+        monospace; font-size: 12.5px; line-height: 1.45; }
+  pre.aide { background: var(--fond); border-radius: 8px; padding: 12px; max-height: 320px; overflow: auto; }
+  .lancer { display: flex; gap: 8px; margin-top: 12px; }
+  .lancer .commande { flex: 1; display: flex; align-items: center; border: 1px solid var(--bord); border-radius: 7px;
+                      background: #fff; padding-left: 10px; min-width: 0; }
+  .lancer .commande span { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; color: var(--doux);
+                           white-space: nowrap; }
+  .lancer .commande input { flex: 1; border: none; font-family: ui-monospace, Menlo, Consolas, monospace;
+                            font-size: 13px; min-width: 80px; }
+  .lancer .commande input:focus { outline: none; }
+  .options { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .options button { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; padding: 4px 8px;
+                    border-radius: 999px; }
+  .entete-exec { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .badge { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--fond);
+           color: var(--doux); }
+  .badge.en_cours, .badge.en_attente { background: var(--accent-clair); color: var(--accent); }
+  .badge.termine { background: var(--ok-clair); color: var(--ok); }
+  .badge.echec, .badge.interrompu { background: var(--erreur-clair); color: var(--erreur); }
+  .meta { color: var(--doux); font-size: 13px; }
+  pre.journal { background: var(--code); color: var(--code-texte); border-radius: 8px; padding: 12px 14px;
+                height: 360px; overflow: auto; margin-top: 12px; }
+  .fichiers { list-style: none; padding: 0; margin: 12px 0 0; }
+  .fichiers li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--bord);
+                 font-size: 13.5px; }
+  .fichiers li code { flex: 1; overflow-wrap: anywhere; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; color: var(--doux); font-weight: 600; font-size: 12px; padding: 6px 8px;
+       border-bottom: 1px solid var(--bord); }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--bord); vertical-align: top; }
+  tbody tr { cursor: pointer; } tbody tr:hover { background: var(--fond); }
+  td code { font-size: 12.5px; }
+  .message { padding: 10px 14px; border-radius: 8px; background: var(--erreur-clair); color: var(--erreur);
+             font-size: 14px; display: none; }
+  .message.visible { display: block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>dynproject <span>· scripts</span></h1>
+  <span class="etat"><span class="point" id="point"></span><span id="etat-api">API…</span></span>
+  <nav>
+    <form class="cle" id="form-cle">
+      <input type="password" id="cle" placeholder="Clé API (X-API-Key)" autocomplete="off">
+      <button type="submit">Utiliser</button>
+    </form>
+    <a href="/docs" target="_blank" rel="noopener">Swagger</a>
+    <a href="/redoc" target="_blank" rel="noopener">ReDoc</a>
+  </nav>
+</header>
+
+<main>
+  <section class="carte" id="liste">
+    <h2>Scripts du projet</h2>
+    <input type="search" id="filtre" placeholder="Filtrer…">
+    <div id="scripts"></div>
+  </section>
+
+  <div class="colonne">
+    <div class="message" id="message"></div>
+
+    <section class="carte" id="panneau">
+      <div id="vide">Saisissez la clé API, puis choisissez un script à gauche.</div>
+      <div id="detail" hidden>
+        <div class="titre-script"><code id="d-chemin"></code><span class="meta" id="d-titre"></span></div>
+        <div class="avert" id="d-avert" hidden></div>
+        <details id="d-details"><summary>Aide du script</summary><pre class="aide" id="d-aide"></pre></details>
+        <div class="options" id="d-options"></div>
+        <form class="lancer" id="form-lancer">
+          <label class="commande"><span id="d-prefixe"></span><input type="text" id="arguments"
+                 placeholder="arguments, ex. --pharmacie PH02" autocomplete="off" spellcheck="false"></label>
+          <button type="submit" class="principal" id="bouton-lancer">Lancer</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="carte" id="execution" hidden>
+      <div class="entete-exec">
+        <h2 style="margin:0">Exécution</h2>
+        <span class="badge" id="e-statut"></span>
+        <code id="e-commande"></code>
+        <span class="meta" id="e-meta"></span>
+        <button class="danger" id="bouton-arreter" style="margin-left:auto">Arrêter</button>
+      </div>
+      <pre class="journal" id="e-journal"></pre>
+      <ul class="fichiers" id="e-fichiers"></ul>
+    </section>
+
+    <section class="carte">
+      <h2>Dernières exécutions</h2>
+      <table>
+        <thead><tr><th>Script</th><th>Arguments</th><th>Statut</th><th>Durée</th><th>Lancé le</th></tr></thead>
+        <tbody id="historique"><tr><td colspan="5" class="meta">Aucune exécution.</td></tr></tbody>
+      </table>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+const API = "/api/v1";
+const LIBELLES = { en_attente: "en attente", en_cours: "en cours", termine: "terminé", echec: "échec",
+                   interrompu: "interrompu" };
+const GROUPES = { scripts: "scripts/ · analyses et pages", simulation: "simulation/ · données brutes" };
+const $ = id => document.getElementById(id);
+let cle = sessionStorage.getItem("dynproject-cle") || "";
+let scripts = [], choisi = null, suivi = null, idCourant = null;
+
+// ---------- Appels à l'API ----------
+async function api(chemin, options = {}) {
+  const rep = await fetch(API + chemin, { ...options,
+    headers: { "X-API-Key": cle, ...(options.body ? { "Content-Type": "application/json" } : {}) } });
+  if (!rep.ok) {
+    let detail = rep.statusText;
+    try { detail = (await rep.json()).detail || detail; } catch (_) { /* corps vide */ }
+    throw new Error(`${rep.status} · ${detail}`);
+  }
+  return options.brut ? rep : rep.json();
+}
+function erreur(e) { $("message").textContent = e ? e.message || String(e) : ""; $("message").classList.toggle("visible", !!e); }
+function el(balise, attributs = {}, ...enfants) {
+  const n = document.createElement(balise);
+  for (const [k, v] of Object.entries(attributs)) k === "classe" ? n.className = v : n.setAttribute(k, v);
+  for (const e of enfants) n.append(e);
+  return n;
+}
+const heure = iso => iso ? new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "medium" }) : "";
+
+// ---------- Démarrage ----------
+async function sante() {
+  try {
+    const s = await (await fetch(API + "/sante")).json();
+    $("point").className = "point " + (s.baseDisponible ? "ok" : "ko");
+    $("etat-api").textContent = `API ${s.version}` + (s.baseDisponible ? "" : " · base absente (lancer build_star)");
+  } catch (_) { $("point").className = "point ko"; $("etat-api").textContent = "API injoignable"; }
+}
+
+async function charger() {
+  erreur(null);
+  if (!cle) { $("vide").textContent = "Saisissez la clé API pour voir les scripts."; return; }
+  try {
+    scripts = await api("/scripts");
+    afficherListe();
+    $("vide").textContent = "Choisissez un script à gauche.";
+    historique();
+  } catch (e) { erreur(e); }
+}
+
+$("form-cle").addEventListener("submit", ev => {
+  ev.preventDefault();
+  cle = $("cle").value.trim();
+  sessionStorage.setItem("dynproject-cle", cle);   // le temps de l'onglet seulement
+  charger();
+});
+
+// ---------- Liste des scripts ----------
+function afficherListe() {
+  const filtre = $("filtre").value.trim().toLowerCase();
+  const zone = $("scripts");
+  zone.replaceChildren();
+  for (const [dossier, titre] of Object.entries(GROUPES)) {
+    const du_dossier = scripts.filter(s => s.dossier === dossier &&
+      (!filtre || (s.nom + " " + s.titre).toLowerCase().includes(filtre)));
+    if (!du_dossier.length) continue;
+    zone.append(el("div", { classe: "groupe" }, titre));
+    for (const s of du_dossier) {
+      const b = el("button", { classe: "script" + (choisi && choisi.chemin === s.chemin ? " actif" : ""), type: "button" },
+                   el("b", {}, s.nom), el("small", {}, s.titre));
+      b.addEventListener("click", () => choisir(s));
+      zone.append(b);
+    }
+  }
+}
+$("filtre").addEventListener("input", afficherListe);
+
+async function choisir(s) {
+  choisi = s;
+  erreur(null);
+  afficherListe();
+  $("vide").hidden = true; $("detail").hidden = false;
+  $("d-chemin").textContent = s.chemin;
+  $("d-titre").textContent = s.titre;
+  $("d-avert").hidden = !s.avertissement; $("d-avert").textContent = s.avertissement || "";
+  $("d-prefixe").textContent = `python ${s.chemin} `;
+  $("arguments").value = ""; $("arguments").disabled = !s.accepteArguments;
+  $("arguments").placeholder = s.accepteArguments ? "arguments, ex. --pharmacie PH02" : "ce script n'a pas d'arguments";
+  $("d-aide").textContent = "Chargement de l'aide…"; $("d-options").replaceChildren();
+  try {
+    const a = await api(`/scripts/${s.dossier}/${s.nom}/aide`);
+    if (choisi !== s) return;
+    $("d-aide").textContent = a.texte;
+    proposerOptions(a.texte);
+  } catch (e) { $("d-aide").textContent = e.message; }
+}
+
+/** Boutons tirés de l'aide argparse : --pharmacie PH01, --rapide... Un clic ajoute l'option aux arguments. */
+function proposerOptions(aide) {
+  const zone = $("d-options");
+  const usage = (aide.split(/\n\s*\n/)[0] || "");
+  const vues = new Set();
+  const ajouter = texte => {
+    if (vues.has(texte)) return; vues.add(texte);
+    const b = el("button", { type: "button" }, texte);
+    b.addEventListener("click", () => {
+      const champ = $("arguments");
+      champ.value = (champ.value.trim() + " " + texte).trim() + (texte.endsWith(" ") ? "" : " ");
+      champ.focus();
+    });
+    zone.append(b);
+  };
+  for (const m of usage.matchAll(/(?:\[|\|\s*)(--[\w-]+)(?:\s+\{([^}]+)\}|\s+([A-Z_]+))?/g)) {
+    const [, option, choix, valeur] = m;
+    if (option === "--help") continue;
+    if (choix) choix.split(",").forEach(c => ajouter(`${option} ${c.trim()}`));
+    else ajouter(valeur ? `${option} ` : option);
+  }
+}
+
+// ---------- Lancer et suivre ----------
+$("form-lancer").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  if (!choisi) return;
+  erreur(null);
+  if (choisi.avertissement && !confirm(`${choisi.chemin}\n\n${choisi.avertissement}\n\nLancer quand même ?`)) return;
+  try {
+    const e = await api(`/scripts/${choisi.dossier}/${choisi.nom}/executions`,
+                        { method: "POST", body: JSON.stringify({ arguments: $("arguments").value }) });
+    suivre(e.idExecution);
+    historique();
+  } catch (e) { erreur(e); }
+});
+
+$("bouton-arreter").addEventListener("click", async () => {
+  if (!idCourant) return;
+  try { afficher(await api(`/executions/${idCourant}/arret`, { method: "POST" })); } catch (e) { erreur(e); }
+});
+
+function suivre(id) {
+  idCourant = id;
+  clearInterval(suivi);
+  $("execution").hidden = false;
+  const tour = async () => {
+    try {
+      const e = await api(`/executions/${id}`);
+      if (id !== idCourant) return;
+      afficher(e);
+      if (!["en_attente", "en_cours"].includes(e.statut)) { clearInterval(suivi); historique(); }
+    } catch (err) { clearInterval(suivi); erreur(err); }
+  };
+  tour();
+  suivi = setInterval(tour, 1000);
+}
+
+function afficher(e) {
+  const journal = $("e-journal");
+  const enBas = journal.scrollTop + journal.clientHeight >= journal.scrollHeight - 30;
+  $("e-statut").className = "badge " + e.statut;
+  $("e-statut").textContent = LIBELLES[e.statut] || e.statut;
+  $("e-commande").textContent = ["python", e.script, ...e.arguments].join(" ");
+  const meta = [];
+  if (e.debutLe) meta.push("lancé à " + heure(e.debutLe));
+  if (e.dureeS !== null) meta.push(`${e.dureeS} s`);
+  if (e.codeRetour !== null) meta.push("code " + e.codeRetour);
+  $("e-meta").textContent = meta.join(" · ");
+  $("bouton-arreter").hidden = !["en_attente", "en_cours"].includes(e.statut);
+  journal.textContent = (e.journalTronque ? "[… début du journal coupé …]\n" : "") +
+                        (e.journal || (e.statut === "en_attente" ? "En attente : un autre script tourne." : ""));
+  if (enBas) journal.scrollTop = journal.scrollHeight;
+  const liste = $("e-fichiers");
+  liste.replaceChildren();
+  for (const f of e.fichiersProduits) {
+    const ouvrir = el("button", { type: "button" }, f.chemin.endsWith(".html") ? "Ouvrir" : "Voir");
+    const telecharger = el("button", { type: "button" }, "Télécharger");
+    ouvrir.addEventListener("click", () => ouvrirFichier(f));
+    telecharger.addEventListener("click", () => ouvrirFichier(f, true));
+    liste.append(el("li", {}, el("code", {}, "out/" + f.chemin),
+                    el("span", { classe: "meta" }, `${Math.max(1, Math.round(f.taille / 1024))} Ko`), ouvrir, telecharger));
+  }
+}
+
+/** Les fichiers sont protégés par la clé : on les lit avec fetch, puis on les ouvre depuis la mémoire du navigateur. */
+async function ouvrirFichier(f, telecharger = false) {
+  const fenetre = telecharger ? null : window.open("", "_blank");   // ouverte tout de suite : pas de blocage de pop-up
+  try {
+    const rep = await api(`/sorties/${f.chemin.split("/").map(encodeURIComponent).join("/")}`, { brut: true });
+    const type = f.chemin.endsWith(".html") ? "text/html" : f.chemin.endsWith(".json") ? "application/json"
+               : "text/plain";
+    const url = URL.createObjectURL(new Blob([await rep.arrayBuffer()], { type: telecharger ? undefined : type }));
+    if (telecharger) {
+      const a = el("a", { href: url, download: f.chemin.split("/").pop() });
+      document.body.append(a); a.click(); a.remove();
+    } else { fenetre.location = url; }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { if (fenetre) fenetre.close(); erreur(e); }
+}
+
+// ---------- Historique ----------
+async function historique() {
+  try {
+    const liste = await api("/executions");
+    const corps = $("historique");
+    corps.replaceChildren();
+    if (!liste.length) { corps.append(el("tr", {}, el("td", { colspan: "5", classe: "meta" }, "Aucune exécution."))); return; }
+    for (const e of liste) {
+      const ligne = el("tr", {},
+        el("td", {}, el("code", {}, e.script)), el("td", {}, el("code", {}, e.arguments.join(" "))),
+        el("td", {}, el("span", { classe: "badge " + e.statut }, LIBELLES[e.statut] || e.statut)),
+        el("td", {}, e.dureeS === null ? "" : `${e.dureeS} s`), el("td", { classe: "meta" }, heure(e.demandeLe)));
+      ligne.addEventListener("click", () => suivre(e.idExecution));
+      corps.append(ligne);
+    }
+  } catch (_) { /* l'erreur est déjà affichée par charger() */ }
+}
+
+$("cle").value = cle;
+sante();
+charger();
+</script>
+</body>
+</html>
