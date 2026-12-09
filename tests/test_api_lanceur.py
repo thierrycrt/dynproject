@@ -22,7 +22,8 @@ def attendre(e: s.Execution, max_s: float = 120) -> s.Execution:
     raise TimeoutError(e.id_execution)
 
 
-def test_liste_des_scripts():
+def test_liste_des_scripts(monkeypatch):
+    monkeypatch.setenv("DYNPROJECT_API_SIMULATION", "1")
     chemins = {x.chemin for x in lanceur.lister()}
     assert {"scripts/tout.py", "scripts/build_star.py", "simulation/attendus_ph03.py"} <= chemins
     build = next(x for x in lanceur.lister() if x.nom == "build_star")

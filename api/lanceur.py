@@ -1,7 +1,8 @@
 """Lancer les scripts du projet (scripts/ et simulation/) depuis l'API, et suivre leur exécution.
 
 Sécurité, car lancer un programme à distance est sensible :
-  - seuls les fichiers .py des dossiers listés dans DOSSIERS peuvent être lancés (liste blanche relue à chaque
+  - seuls les fichiers .py des dossiers listés dans DOSSIERS peuvent être lancés ; simulation/ réécrit data/raw :
+    elle n'est proposée que si DYNPROJECT_API_SIMULATION=1 (liste blanche relue à chaque
     appel : un nouveau script apparaît tout seul) ; leur nom est vérifié, aucun chemin n'est accepté ;
   - le script est lancé avec l'interpréteur Python de l'API, sans shell : les arguments sont découpés comme dans
     un terminal (shlex) mais aucun caractère n'est interprété (pas de ; | > $...) ;
@@ -24,8 +25,8 @@ from pathlib import Path
 
 from dynproject import config
 
+from . import reglages, services
 from . import schemas as s
-from . import services
 
 RACINE = config.RACINE
 DOSSIERS = {
@@ -49,8 +50,13 @@ class ArgumentsInvalides(ValueError):
 
 
 # ---------- Découverte des scripts ----------
+def _dossiers() -> dict:
+    """Les dossiers autorisés maintenant (simulation/ seulement avec DYNPROJECT_API_SIMULATION=1)."""
+    return {d: a for d, a in DOSSIERS.items() if d != "simulation" or reglages.simulation_autorisee()}
+
+
 def _chemin(dossier: str, nom: str) -> Path:
-    if dossier not in DOSSIERS or not NOM_VALIDE.match(nom):
+    if dossier not in _dossiers() or not NOM_VALIDE.match(nom):
         raise services.Introuvable(f"Script inconnu : {dossier}/{nom}")
     chemin = RACINE / dossier / f"{nom}.py"
     if not chemin.is_file():
@@ -68,7 +74,7 @@ def _analyser(chemin: Path) -> tuple[str, bool]:
 
 def lister() -> list[s.ScriptInfo]:
     scripts = []
-    for dossier, avertissement in DOSSIERS.items():
+    for dossier, avertissement in _dossiers().items():
         for chemin in sorted((RACINE / dossier).glob("*.py")):
             if not NOM_VALIDE.match(chemin.stem) or chemin.stem.startswith("_"):
                 continue

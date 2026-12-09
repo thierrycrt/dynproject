@@ -12,7 +12,7 @@ import pytest
 pytest.importorskip("fastapi")
 pytest.importorskip("httpx")              # utilisé par TestClient
 
-os.environ.setdefault("DYNPROJECT_API_CLES", "cle-de-test")
+os.environ.setdefault("DYNPROJECT_API_CLES", "cle-de-test-0123456789")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient  # noqa: E402

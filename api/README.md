@@ -6,6 +6,8 @@ Comme `app/` (Streamlit), elle ne calcule rien : elle appelle les fonctions du m
 ```bash
 pip install -e ".[api]"
 python scripts/build_star.py                 # la base doit exister
+export DYNPROJECT_API_CLES="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+#   (ou DYNPROJECT_MODE_DEMO=1 pour la clé publique demo-dynproject, sur un poste local seulement)
 uvicorn api.main:app --reload --port 8000
 ```
 
