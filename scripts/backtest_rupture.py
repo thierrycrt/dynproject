@@ -28,7 +28,7 @@ except ModuleNotFoundError:
 
 import pandas as pd
 
-from dynproject import rupture
+from dynproject import rupture, suivi
 from dynproject.chargement import ajouter_option_pharmacie, charger_etoile, nombre_simulations
 
 DEBUT = "2023-09-04"
@@ -68,20 +68,27 @@ def main() -> None:
     ajouter_option_pharmacie(p)
     args = p.parse_args()
 
-    etoile = charger_etoile(args.pharmacie)
-    print(f"Pharmacie : {etoile.libelle}")
-    tout = rupture.charger_donnees(etoile)
-    res = pd.concat([backtest(tout, m, args.simulations) for m in ([args.methode] if args.methode
-                                                                   else rupture.METHODES)])
-    res["tranche"] = pd.cut(res["p"], [-0.01, 0.05, 0.2, 0.5, 0.8, 1.0])
-    print("\nCalibration par tranche de probabilité :")
-    print(res.groupby(["methode", "horizon_j", "tranche"], observed=True)
-             .agg(n=("observe", "size"), p_moy=("p", "mean"), taux_reel=("observe", "mean")).round(3))
-    print("\nSynthèse :")
-    for (m, h), g in res.groupby(["methode", "horizon_j"]):
-        brier = ((g["p"] - g["observe"]) ** 2).mean()
-        print(f"  {m:6} {h:>2} j : prédit {g['p'].mean():5.1%} | observé {g['observe'].mean():5.1%} "
-              f"| AUC {auc(g['observe'].to_numpy(), g['p'].to_numpy()):.3f} | Brier {brier:.4f}")
+    with suivi.execution("backtest_rupture", pharmacie=args.pharmacie, simulations=args.simulations,
+                         methodes=args.methode or " ".join(rupture.METHODES), debut=DEBUT) as s:
+        etoile = charger_etoile(args.pharmacie)
+        print(f"Pharmacie : {etoile.libelle}")
+        tout = rupture.charger_donnees(etoile)
+        res = pd.concat([backtest(tout, m, args.simulations) for m in ([args.methode] if args.methode
+                                                                       else rupture.METHODES)])
+        res["tranche"] = pd.cut(res["p"], [-0.01, 0.05, 0.2, 0.5, 0.8, 1.0])
+        calibration = (res.groupby(["methode", "horizon_j", "tranche"], observed=True)
+                       .agg(n=("observe", "size"), p_moy=("p", "mean"), taux_reel=("observe", "mean")).round(3))
+        print("\nCalibration par tranche de probabilité :")
+        print(calibration)
+        s.texte(calibration.reset_index().to_csv(index=False, sep=";", decimal=","), "calibration.csv")
+        print("\nSynthèse :")
+        for (m, h), g in res.groupby(["methode", "horizon_j"]):
+            brier = ((g["p"] - g["observe"]) ** 2).mean()
+            score_auc = auc(g["observe"].to_numpy(), g["p"].to_numpy())
+            print(f"  {m:6} {h:>2} j : prédit {g['p'].mean():5.1%} | observé {g['observe'].mean():5.1%} "
+                  f"| AUC {score_auc:.3f} | Brier {brier:.4f}")
+            s.mesures({"AUC": score_auc, "Brier": brier, "predit_moyen": g["p"].mean(),
+                       "observe_moyen": g["observe"].mean(), "n": len(g)}, prefixe=f"{m}/{h}j/")
 
 
 if __name__ == "__main__":

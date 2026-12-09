@@ -29,10 +29,17 @@ Usage : python simulation/generer_donnees_v2.py            (graine fixe : résul
 """
 import argparse
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+try:                                       # suivi MLflow (src/dynproject/suivi.py)
+    from dynproject import suivi
+except ModuleNotFoundError:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from dynproject import suivi
 
 RACINE = Path(__file__).resolve().parents[1]
 ENTREE = RACINE / "data" / "raw" / "v1_original" / "historique_parapharmacie_5ans.csv"
@@ -279,6 +286,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--graine", type=int, default=2026, help="graine aléatoire (défaut : 2026)")
     args = parser.parse_args()
+    with suivi.execution("generer_donnees_v2", graine=args.graine, facteur_demande=FACTEUR_DEMANDE,
+                         baisse_totale=BAISSE_TOTALE, seuil_commande=SEUIL_COMMANDE,
+                         niveau_cible=NIVEAU_CIBLE, entree=ENTREE) as s:
+        generer(args, s)
+
+
+def generer(args, s: suivi.Suivi) -> None:
     rng = np.random.default_rng(args.graine)
 
     h1 = pd.read_csv(ENTREE, sep=";", decimal=",")
@@ -324,6 +338,15 @@ def main() -> None:
     print(f"Diffusions TG : {sum(len(l.split(':')[1].split(',')) for l in tg_compact(h2).split())} "
           f"sur {len(TETES_DE_GONDOLE)} TG")
     print(f"Fichiers écrits dans {SORTIE}")
+
+    s.mesures({"croissance_annuelle": croissance, "produits": h2["code_produit"].nunique(), "lignes": len(h2),
+               "nb_tetes_de_gondole": len(TETES_DE_GONDOLE)})
+    for nom, h in [("v1", h1), ("v2", h2)]:
+        s.mesures({"ventes": h["qte_vendue"].sum(), "ca_ttc": h["ca_ttc"].sum(), "taux_rupture": h["rupture"].mean(),
+                   "commandes_par_produit_an": h["num_commande"].notna().sum() / h["code_produit"].nunique() / 5},
+                  prefixe=f"{nom}/")
+    for nom in ("tg_compact_v2.txt", "tetes_de_gondole.csv", "diffusions_vitrine.csv"):
+        s.fichier(SORTIE / nom, "donnees")
 
 
 if __name__ == "__main__":

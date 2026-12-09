@@ -16,6 +16,12 @@ from pathlib import Path
 
 import pandas as pd
 
+try:                                       # suivi MLflow (src/dynproject/suivi.py)
+    from dynproject import suivi
+except ModuleNotFoundError:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from dynproject import suivi
+
 DEBUT, FIN = pd.Timestamp("2021-11-15"), pd.Timestamp("2026-11-14")
 HAUSSE = pd.Timestamp("2025-01-01")
 PROD_RUPTURE, SEMAINE_RUPTURE = "PARA0092", pd.Timestamp("2025-03-24")
@@ -65,8 +71,12 @@ def attendus_par_annee(taux_tva: pd.Series) -> pd.DataFrame:
 
 if __name__ == "__main__":
     src = Path(sys.argv[1] if len(sys.argv) > 1 else "data/raw/3PH_historique5ans/produits.csv")
-    prod = pd.read_csv(src, sep=";", decimal=",")
-    tva = prod.set_index("code_produit")["taux_tva"].iloc[:NB_PRODUITS]
-    a = attendus_par_annee(tva).drop(columns="ht_lignes_normales")
-    a.to_csv("resultats_attendus_PH03.csv", sep=";", decimal=",", index=False)
-    print(a.to_string(index=False))
+    with suivi.execution("attendus_ph03", pharmacie="PH03", source=src) as s:
+        prod = pd.read_csv(src, sep=";", decimal=",")
+        tva = prod.set_index("code_produit")["taux_tva"].iloc[:NB_PRODUITS]
+        a = attendus_par_annee(tva).drop(columns="ht_lignes_normales")
+        a.to_csv("resultats_attendus_PH03.csv", sep=";", decimal=",", index=False)
+        print(a.to_string(index=False))
+        for _, r in a.iterrows():           # une courbe par indicateur, un point par année
+            s.mesures(r.drop("annee").to_dict(), etape=int(r["annee"]))
+        s.fichier("resultats_attendus_PH03.csv")

@@ -21,7 +21,7 @@ try:
 except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from dynproject import config, pages
+from dynproject import config, pages, suivi
 from dynproject.chargement import ajouter_option_pharmacie, charger_etoile
 from dynproject.parc import performance_parc
 
@@ -37,25 +37,31 @@ def main() -> None:
     ajouter_option_pharmacie(p)
     args = p.parse_args()
 
-    etoile = charger_etoile(args.pharmacie)
-    print(f"Pharmacie : {etoile.libelle}")
-    perfs = []
-    for libelle, nb in PERIODES:
-        perf = performance_parc(etoile, nb, args.cout_semaine)
-        perfs.append((libelle, perf))
-        k = perf["kpi"]
-        print(f"{libelle:17} CA additionnel {k['ca_additionnel']:>10,.0f} € ({k['evolution_ca_%']:+.1f} %) · "
-              f"{k['nb_references_en_hausse']}/{k['nb_references']} références en hausse · "
-              f"{k['nb_campagnes']} campagnes")
-    print("\n12 derniers mois, par écran :")
-    for _, r in perfs[2][1]["par_emplacement"].iterrows():
-        print(f"  {r['id_emplacement']:6} {r['libelle'][:26]:<26} {r['nb_campagnes']:>3} campagnes  "
-              f"gain {r['gain_moyen_%']:+6.1f} %  CA additionnel {r['ca_additionnel']:>9,.0f} €  "
-              f"rentabilité x{r['rentabilite']:.1f}")
-    chemin = pages.page_parc(perfs, config.DOSSIER_OUT / f"ventes_TGs_{etoile.suffixe}.html", pharmacie=etoile.libelle)
-    print(f"\nPage : {chemin}")
-    if args.ouvrir:
-        pages.ouvrir(chemin)
+    with suivi.execution("moy_ventes_tgs", pharmacie=args.pharmacie, cout_semaine=args.cout_semaine) as s:
+        etoile = charger_etoile(args.pharmacie)
+        print(f"Pharmacie : {etoile.libelle}")
+        perfs = []
+        for libelle, nb in PERIODES:
+            perf = performance_parc(etoile, nb, args.cout_semaine)
+            perfs.append((libelle, perf))
+            k = perf["kpi"]
+            print(f"{libelle:17} CA additionnel {k['ca_additionnel']:>10,.0f} € ({k['evolution_ca_%']:+.1f} %) · "
+                  f"{k['nb_references_en_hausse']}/{k['nb_references']} références en hausse · "
+                  f"{k['nb_campagnes']} campagnes")
+            s.mesures(k, prefixe=f"{nb}_semaines/")
+        print("\n12 derniers mois, par écran :")
+        for _, r in perfs[2][1]["par_emplacement"].iterrows():
+            print(f"  {r['id_emplacement']:6} {r['libelle'][:26]:<26} {r['nb_campagnes']:>3} campagnes  "
+                  f"gain {r['gain_moyen_%']:+6.1f} %  CA additionnel {r['ca_additionnel']:>9,.0f} €  "
+                  f"rentabilité x{r['rentabilite']:.1f}")
+            s.mesures({c: r[c] for c in ("nb_campagnes", "gain_moyen_%", "ca_additionnel", "rentabilite")},
+                      prefixe=f"52_semaines/{r['id_emplacement']}/")
+        chemin = pages.page_parc(perfs, config.DOSSIER_OUT / f"ventes_TGs_{etoile.suffixe}.html",
+                                 pharmacie=etoile.libelle)
+        print(f"\nPage : {chemin}")
+        s.fichier(chemin, "pages")
+        if args.ouvrir:
+            pages.ouvrir(chemin)
 
 
 if __name__ == "__main__":

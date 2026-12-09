@@ -24,7 +24,7 @@ except ModuleNotFoundError:
 import pandas as pd
 from sklearn.inspection import permutation_importance
 
-from dynproject import config, prevision
+from dynproject import config, prevision, suivi
 from dynproject.chargement import ajouter_option_pharmacie, charger_etoile, ecrire_csv
 from dynproject.diffusions import SEMAINE
 
@@ -39,6 +39,12 @@ def main() -> None:
     p.add_argument("--rapide", action="store_true", help="ne calcule pas l'importance des variables")
     ajouter_option_pharmacie(p)
     args = p.parse_args()
+    with suivi.execution("predic_ventes", pharmacie=args.pharmacie, semaines_test=args.semaines_test,
+                         rapide=args.rapide) as s:
+        prevoir(args, s)
+
+
+def prevoir(args, s: suivi.Suivi) -> None:
     sortie = config.DOSSIER_OUT / "prevision"
     pd.set_option("display.width", 200)
 
@@ -56,6 +62,7 @@ def main() -> None:
     etape(2, "Construire la table d'apprentissage")
     x = prevision.table_apprentissage(etoile)
     print("Une ligne = (produit, semaine d'origine t, horizon h) ; la cible = la demande en t + h, h = 1 à 4.")
+    s.parametres(variables=", ".join(prevision.VARIABLES), horizons=", ".join(map(str, sorted(x["horizon"].unique()))))
     print(f"{len(x):,} lignes. Les 56 premières semaines de chaque produit sont écartées : il faut un an")
     print("d'historique pour calculer les variables « l'an dernier ».")
     print("\nVariables d'entrée (toutes connues à la fin de la semaine t, sauf la promo planifiée) :")
@@ -70,6 +77,7 @@ def main() -> None:
           f"({len(app):,} lignes)")
     print(f"Test          : cibles du {test['semaine_cible'].min().date()} au {test['semaine_cible'].max().date()} "
           f"({len(test):,} lignes)")
+    s.parametres(debut_test=debut_test.date(), lignes_apprentissage=len(app), lignes_test=len(test))
     print("Le modèle n'a jamais vu les semaines de test : c'est la situation réelle, où l'on prévoit l'inconnu.")
 
     # ------------------------------------------------------------------------------------------------
@@ -80,6 +88,8 @@ def main() -> None:
     m = prevision.modele()
     m.fit(prevision.matrice(app), app["cible"])
     print(f"Entraîné : {m.n_iter_} arbres.")
+    s.parametres({f"modele.{k}": v for k, v in m.get_params().items()}, modele=type(m).__name__)
+    s.mesures({"arbres_apprentissage": m.n_iter_})
 
     # ------------------------------------------------------------------------------------------------
     etape(5, "Comparer aux méthodes simples sur la période de test")
@@ -99,6 +109,10 @@ def main() -> None:
     meilleure_ref = tableau.drop(index="modèle")["tous"].min()
     gain = (1 - tableau.loc["modèle", "tous"] / meilleure_ref) * 100
     biais = evaluation.query("methode == 'modèle' and horizon == 'tous'")["biais_%"].iat[0]
+    for _, r in evaluation.iterrows():                       # ex. modèle/h1/WAPE_pct, naïf.../tous/MAE
+        h = r["horizon"] if r["horizon"] == "tous" else f"h{r['horizon']}"
+        s.mesures({c: r[c] for c in ("MAE", "WAPE_%", "biais_%")}, prefixe=f"{r['methode']}/{h}/")
+    s.mesures({"gain_vs_meilleure_reference_%": gain, "WAPE_%": tableau.loc["modèle", "tous"], "biais_%": biais})
     print(f"\nLe modèle réduit l'erreur de {gain:.0f} % par rapport à la meilleure méthode simple "
           f"(biais {biais:+.1f} %).")
 
@@ -108,6 +122,8 @@ def main() -> None:
                .round(1).sort_values("WAPE_%"))
     print("\nErreur du modèle par catégorie (tous horizons) :")
     print(par_cat.to_string())
+    for cat, r in par_cat.iterrows():
+        s.mesures(r.to_dict(), prefixe=f"categorie/{cat}/")
 
     # ------------------------------------------------------------------------------------------------
     if not args.rapide:
@@ -122,7 +138,9 @@ def main() -> None:
                       .sort_values("hausse_MAE", ascending=False).round(3))
         for _, r in importance.head(8).iterrows():
             print(f"  {r['variable']:18} +{r['hausse_MAE']:.2f} unité d'erreur si on la mélange")
-        ecrire_csv(importance, sortie / f"importance_variables_{etoile.suffixe}.csv")
+        chemin = ecrire_csv(importance, sortie / f"importance_variables_{etoile.suffixe}.csv")
+        s.mesures(dict(zip(importance["variable"], importance["hausse_MAE"])), prefixe="importance/")
+        s.fichier(chemin, "prevision")
 
     # ------------------------------------------------------------------------------------------------
     etape(7, "Prévoir les 4 prochaines semaines")
@@ -148,9 +166,15 @@ def main() -> None:
           .to_string(float_format=lambda f: f"{f:6.1f}"))
 
     # ------------------------------------------------------------------------------------------------
-    ecrire_csv(evaluation, sortie / f"evaluation_{etoile.suffixe}.csv")
-    ecrire_csv(par_cat.reset_index(), sortie / f"evaluation_categories_{etoile.suffixe}.csv")
-    ecrire_csv(resultat, sortie / f"previsions_{etoile.suffixe}.csv")
+    s.mesures({"arbres_final": m_final.n_iter_})
+    s.mesures({f"demande_prevue_h{h}": q for h, q in resultat.groupby("horizon")["prevision"].sum().items()})
+    s.modele_sklearn(m_final, "modele_demande", exemple=prevision.matrice(futur).head(5))
+
+    # ------------------------------------------------------------------------------------------------
+    for chemin in (ecrire_csv(evaluation, sortie / f"evaluation_{etoile.suffixe}.csv"),
+                   ecrire_csv(par_cat.reset_index(), sortie / f"evaluation_categories_{etoile.suffixe}.csv"),
+                   ecrire_csv(resultat, sortie / f"previsions_{etoile.suffixe}.csv")):
+        s.fichier(chemin, "prevision")
     print(f"\nFichiers écrits dans {sortie}")
 
 

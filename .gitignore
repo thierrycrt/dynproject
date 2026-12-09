@@ -5,3 +5,6 @@ __pycache__/
 .pytest_cache/
 data/processed/
 out/
+mlruns/
+mlflow.db
+mlartifacts/

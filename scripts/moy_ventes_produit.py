@@ -20,7 +20,7 @@ try:
 except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from dynproject import config, pages
+from dynproject import config, pages, suivi
 from dynproject.chargement import ajouter_option_pharmacie, charger_etoile
 from dynproject.produit import fiche_produit
 
@@ -48,17 +48,22 @@ def main() -> None:
 
     etoile = charger_etoile(args.pharmacie)
     print(f"Pharmacie : {etoile.libelle}")
-    for code in args.produits or [args.produit or etoile.produit_le_plus_diffuse()]:
-        try:
-            fiche = fiche_produit(etoile, code.upper(), args.nb, args.apres)
-        except KeyError as e:
-            print(f"Ignoré : {e.args[0]}")
-            continue
-        chemin = pages.page_produit(fiche, config.DOSSIER_OUT / f"ventes_hebdo_{fiche['code']}_{etoile.suffixe}.html",
-                                    etoile.libelle)
-        print(resume(fiche) + f"\n  Page : {chemin}")
-        if args.ouvrir:
-            pages.ouvrir(chemin)
+    codes = args.produits or [args.produit or etoile.produit_le_plus_diffuse()]
+    with suivi.execution("moy_ventes_produit", pharmacie=args.pharmacie, produits=" ".join(codes),
+                         nb_semaines=args.nb, semaines_apres=args.apres) as s:
+        for code in codes:
+            try:
+                fiche = fiche_produit(etoile, code.upper(), args.nb, args.apres)
+            except KeyError as e:
+                print(f"Ignoré : {e.args[0]}")
+                continue
+            chemin = pages.page_produit(
+                fiche, config.DOSSIER_OUT / f"ventes_hebdo_{fiche['code']}_{etoile.suffixe}.html", etoile.libelle)
+            print(resume(fiche) + f"\n  Page : {chemin}")
+            s.mesures(fiche["kpi"], prefixe=f"{fiche['code']}/")
+            s.fichier(chemin, "pages")
+            if args.ouvrir:
+                pages.ouvrir(chemin)
 
 
 if __name__ == "__main__":

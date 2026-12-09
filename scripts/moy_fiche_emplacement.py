@@ -19,7 +19,7 @@ try:
 except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from dynproject import config, pages
+from dynproject import config, pages, suivi
 from dynproject.chargement import ajouter_option_pharmacie, charger_etoile
 from dynproject.emplacement import fiche_emplacement
 
@@ -42,21 +42,25 @@ def main() -> None:
         print(etoile.emplacements.to_string(index=False))
         return
     ids = list(etoile.emplacements["id_emplacement"]) if args.tous else (args.emplacements or [args.emplacement])
-    for id_emp in ids:
-        try:
-            f = fiche_emplacement(etoile, id_emp.upper(), args.nb)
-        except KeyError as e:
-            print(f"Ignoré : {e.args[0]}")
-            continue
-        k = f["kpi"]
-        ecart = f"{k['ecart_reference_%']:+d} %" if k["ecart_reference_%"] is not None else "—"
-        chemin = pages.page_emplacement(f, config.DOSSIER_OUT / f"fiche_{f['id_emplacement']}_{etoile.suffixe}.html",
-                                        etoile.libelle)
-        print(f"{f['id_emplacement']} {f['emplacement']['libelle']} : {k['nb_produits']} produits, "
-              f"{k['nb_diffusions']} diffusions, occupation {k['taux_occupation_%']} %, "
-              f"{k['qte_vendue']:,} unités, écart vs référence {ecart}\n  Page : {chemin}")
-        if args.ouvrir:
-            pages.ouvrir(chemin)
+    with suivi.execution("moy_fiche_emplacement", pharmacie=args.pharmacie, emplacements=" ".join(ids),
+                         nb_semaines=args.nb) as s:
+        for id_emp in ids:
+            try:
+                f = fiche_emplacement(etoile, id_emp.upper(), args.nb)
+            except KeyError as e:
+                print(f"Ignoré : {e.args[0]}")
+                continue
+            k = f["kpi"]
+            ecart = f"{k['ecart_reference_%']:+d} %" if k["ecart_reference_%"] is not None else "—"
+            chemin = pages.page_emplacement(
+                f, config.DOSSIER_OUT / f"fiche_{f['id_emplacement']}_{etoile.suffixe}.html", etoile.libelle)
+            print(f"{f['id_emplacement']} {f['emplacement']['libelle']} : {k['nb_produits']} produits, "
+                  f"{k['nb_diffusions']} diffusions, occupation {k['taux_occupation_%']} %, "
+                  f"{k['qte_vendue']:,} unités, écart vs référence {ecart}\n  Page : {chemin}")
+            s.mesures(k, prefixe=f"{f['id_emplacement']}/")
+            s.fichier(chemin, "pages")
+            if args.ouvrir:
+                pages.ouvrir(chemin)
 
 
 if __name__ == "__main__":

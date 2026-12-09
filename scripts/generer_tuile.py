@@ -26,7 +26,7 @@ except ModuleNotFoundError:
 
 import pandas as pd
 
-from dynproject import config, pages, rupture
+from dynproject import config, pages, rupture, suivi
 from dynproject.chargement import ajouter_option_pharmacie, charger_etoile
 
 DOSSIER_RUPTURE = config.DOSSIER_OUT / "rupture"
@@ -54,25 +54,30 @@ def main() -> None:
     ajouter_option_pharmacie(p)
     args = p.parse_args()
 
-    etoile = charger_etoile(args.pharmacie)
-    if args.calculer:
-        res, compteurs = rupture.calculer_risques(rupture.charger_donnees(etoile))
-    else:
-        res, compteurs = lire_resultats(etoile.suffixe, etoile.pharmacie)
+    with suivi.execution("generer_tuile", pharmacie=args.pharmacie, top=args.top, horizon=args.horizon,
+                         calculer=args.calculer) as s:
+        etoile = charger_etoile(args.pharmacie)
+        if args.calculer:
+            res, compteurs = rupture.calculer_risques(rupture.charger_donnees(etoile))
+        else:
+            res, compteurs = lire_resultats(etoile.suffixe, etoile.pharmacie)
 
-    selection = rupture.selection_tuile(res, args.horizon, args.top)
-    chemin = pages.page_tuile(selection, config.DOSSIER_OUT / f"tuile_couverture_{etoile.suffixe}.html",
-                              args.horizon, compteurs, etoile.libelle)
-    print(f"Pharmacie : {etoile.libelle}")
+        selection = rupture.selection_tuile(res, args.horizon, args.top)
+        chemin = pages.page_tuile(selection, config.DOSSIER_OUT / f"tuile_couverture_{etoile.suffixe}.html",
+                                  args.horizon, compteurs, etoile.libelle)
+        print(f"Pharmacie : {etoile.libelle}")
 
-    print(f"Calcul du {compteurs['date_calcul']} · risque à {args.horizon} j · "
-          f"{compteurs['ruptures_actuelles']} produits déjà en rupture (non affichés)")
-    for _, r in selection.iterrows():
-        print(f"  {r['code_produit']} {r['libelle'][:30]:<30} couverture {r['couverture_jours']:>5.1f} j  "
-              f"risque {r[f'proba_rupture_{args.horizon}j']:.0%}")
-    print(f"Tuile : {chemin}")
-    if args.ouvrir:
-        pages.ouvrir(chemin)
+        print(f"Calcul du {compteurs['date_calcul']} · risque à {args.horizon} j · "
+              f"{compteurs['ruptures_actuelles']} produits déjà en rupture (non affichés)")
+        for _, r in selection.iterrows():
+            print(f"  {r['code_produit']} {r['libelle'][:30]:<30} couverture {r['couverture_jours']:>5.1f} j  "
+                  f"risque {r[f'proba_rupture_{args.horizon}j']:.0%}")
+        print(f"Tuile : {chemin}")
+        s.tags(date_calcul=compteurs.get("date_calcul"))
+        s.mesures({**compteurs, "produits_affiches": len(selection)})
+        s.fichier(chemin, "pages")
+        if args.ouvrir:
+            pages.ouvrir(chemin)
 
 
 if __name__ == "__main__":

@@ -30,11 +30,20 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+try:                                       # suivi MLflow (src/dynproject/suivi.py)
+    from dynproject import suivi
+except ModuleNotFoundError:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from dynproject import suivi
+
 RACINE = Path(__file__).resolve().parents[1]
 SRC = sys.argv[1] if len(sys.argv) > 1 else RACINE / "data" / "raw" / "v1.5" / "historique_parapharmacie_5ans_v2.csv"
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else RACINE / "data" / "raw" / "3PH_historique5ans"
 OUT.mkdir(parents=True, exist_ok=True)
-rng = np.random.default_rng(2026)
+GRAINE = 2026
+rng = np.random.default_rng(GRAINE)
+# Exécution MLflow ouverte jusqu'à la fin du script (close en FAILED si le script s'arrête sur une erreur)
+SUIVI = suivi.demarrer("generer_3PH_historique5ans", source=SRC, sortie=OUT, graine=GRAINE)
 
 # ============================ CALENDRIER & CATALOGUE ============================
 v2 = pd.read_csv(SRC, sep=";", decimal=",")
@@ -94,11 +103,16 @@ STD = {
                  poids_cat={"Minceur": 0.35, "Solaire": 0.7, "Anti-moustiques": 0.7}),
 }
 SEUIL, CIBLE = 1.5, 3.0          # réappro : commande si stock+en-cours < prévision x (délai+1,5) ; jusqu'à (délai+3)
+SUIVI.parametres(seuil_commande=SEUIL, niveau_cible=CIBLE)
+SUIVI.dictionnaire({"STD": STD, "TG_PAR_PHARMA": TG_PAR_PHARMA}, "parametres_pharmacies.json")
 
 
 def save(df, nom):
     df.to_csv(OUT / f"{nom}.csv", sep=";", decimal=",", index=False, encoding="utf-8")
     print(f"  {nom + '.csv':24s} {len(df):>10,} lignes")
+    SUIVI.mesures({nom: len(df)}, prefixe="lignes/")
+    if len(df) <= 5_000:                   # petits fichiers (référentiel, diffusions) : copiés dans MLflow
+        SUIVI.fichier(OUT / f"{nom}.csv", "donnees")
 
 
 def prix_rond(p):
@@ -487,3 +501,8 @@ save(pd.concat(LCMD, ignore_index=True), "lignes_commande")
 save(receptions, "receptions")
 save(pd.concat(LREC, ignore_index=True), "lignes_reception")
 print("Produit en rupture contrôlée PH03 :", PROD_RUPTURE)
+SUIVI.tags(produit_rupture_ph03=PROD_RUPTURE)
+for ph, g in ventes.groupby("code_pharmacie"):
+    SUIVI.mesures({"tickets": len(g), "ca_ttc": g["montant_ttc"].sum(), "articles": g["nb_articles"].sum()},
+                  prefixe=f"{ph}/")
+SUIVI.terminer()

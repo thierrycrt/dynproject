@@ -24,7 +24,7 @@ try:
 except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from dynproject import config, rupture
+from dynproject import config, rupture, suivi
 from dynproject.chargement import ajouter_option_pharmacie, charger_etoile, ecrire_csv, nombre_simulations
 
 
@@ -40,26 +40,34 @@ def main() -> None:
     args = p.parse_args()
     sortie = config.DOSSIER_OUT / "rupture"
 
-    etoile = charger_etoile(args.pharmacie)
-    print(f"Pharmacie : {etoile.libelle}")
-    donnees = rupture.charger_donnees(etoile)
-    res, tuiles = rupture.calculer_risques(donnees, args.date_ref, args.simulations, args.graine,
-                                           methode=args.methode)
+    with suivi.execution("risque_rupture", pharmacie=args.pharmacie, date_ref=args.date_ref,
+                         simulations=args.simulations, graine=args.graine, methode=args.methode) as s:
+        etoile = charger_etoile(args.pharmacie)
+        print(f"Pharmacie : {etoile.libelle}")
+        donnees = rupture.charger_donnees(etoile)
+        res, tuiles = rupture.calculer_risques(donnees, args.date_ref, args.simulations, args.graine,
+                                               methode=args.methode)
 
-    tuiles = {"pharmacie": etoile.pharmacie, "nom_pharmacie": etoile.nom_pharmacie, **tuiles}
-    chemin_csv = ecrire_csv(res, sortie / f"risques_rupture_{etoile.suffixe}.csv")
-    chemin_json = sortie / f"risques_rupture_tuiles_{etoile.suffixe}.json"
-    chemin_json.write_text(json.dumps(tuiles, ensure_ascii=False, indent=2), encoding="utf-8")
+        tuiles = {"pharmacie": etoile.pharmacie, "nom_pharmacie": etoile.nom_pharmacie, **tuiles}
+        chemin_csv = ecrire_csv(res, sortie / f"risques_rupture_{etoile.suffixe}.csv")
+        chemin_json = sortie / f"risques_rupture_tuiles_{etoile.suffixe}.json"
+        chemin_json.write_text(json.dumps(tuiles, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print(f"Date de calcul : {tuiles['date_calcul']}  |  {len(res)} produits en stock évalués  |  "
-          f"{tuiles['ruptures_actuelles']} déjà en rupture (exclus)  |  {args.simulations} simulations/produit  |  "
-          f"demande : {args.methode}")
-    print(json.dumps(tuiles, ensure_ascii=False, indent=2))
-    cols = ["code_produit", "libelle", "stock_actuel", "couverture_jours"] + \
-           [f"proba_rupture_{h}j" for h in rupture.HORIZONS]
-    print("\nTop 10 des produits les plus à risque :")
-    print(res[cols].head(10).to_string(index=False))
-    print(f"\nFichiers écrits : {chemin_csv}\n                  {chemin_json}")
+        print(f"Date de calcul : {tuiles['date_calcul']}  |  {len(res)} produits en stock évalués  |  "
+              f"{tuiles['ruptures_actuelles']} déjà en rupture (exclus)  |  {args.simulations} simulations/produit"
+              f"  |  demande : {args.methode}")
+        print(json.dumps(tuiles, ensure_ascii=False, indent=2))
+        cols = ["code_produit", "libelle", "stock_actuel", "couverture_jours"] + \
+               [f"proba_rupture_{h}j" for h in rupture.HORIZONS]
+        print("\nTop 10 des produits les plus à risque :")
+        print(res[cols].head(10).to_string(index=False))
+        print(f"\nFichiers écrits : {chemin_csv}\n                  {chemin_json}")
+
+        s.tags(date_calcul=tuiles.get("date_calcul"))
+        s.mesures({**tuiles, "produits_evalues": len(res)})
+        s.mesures({f"proba_moyenne_{h}j": res[f"proba_rupture_{h}j"].mean() for h in rupture.HORIZONS})
+        s.fichier(chemin_csv, "rupture")
+        s.fichier(chemin_json, "rupture")
 
 
 if __name__ == "__main__":

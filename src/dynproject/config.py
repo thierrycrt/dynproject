@@ -15,6 +15,12 @@ DOSSIER_PROCESSED = RACINE / "data" / "processed"  # silver : schéma en étoile
 DOSSIER_OUT = RACINE / "out"                       # restitution : pages HTML
 BASE_DONNEES = DOSSIER_PROCESSED / "dynamics.db"   # le schéma en étoile dans une base SQLite
 
+# Suivi des exécutions (suivi.py) : runs et artefacts MLflow dans le dossier mlruns/ à la racine.
+# Stockage « fichiers » plutôt que SQLite : MLflow 3.1 ne fonctionne pas en SQLite avec SQLAlchemy >= 2.1.
+# La variable d'environnement MLFLOW_TRACKING_URI, si elle est posée, remplace MLFLOW_URI.
+DOSSIER_MLFLOW = RACINE / "mlruns"
+MLFLOW_URI = DOSSIER_MLFLOW.as_uri()
+
 # Données brutes : 3 pharmacies, 15 fichiers sources (générés par simulation/generer_3PH_historique5ans.py)
 DOSSIER_SOURCES = DOSSIER_RAW / "3PH_historique5ans"
 # Les anciennes données v2 (une seule pharmacie) sont archivées dans data/raw/v1.5 : elles ne servent
