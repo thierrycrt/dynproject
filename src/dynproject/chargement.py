@@ -8,6 +8,8 @@ Les analyses (produit, emplacement, parc, rupture, prévision) travaillent toujo
 charger_etoile("PH02") lit les lignes de PH02 et les présente avec les colonnes habituelles
 (fait_ventes_stock, dim_produit avec le prix de la pharmacie, ses têtes de gondole, ses commandes...).
 """
+import argparse
+import re
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass, field
@@ -135,6 +137,11 @@ def ecrire_csv(df: pd.DataFrame, chemin: Path) -> Path:
     return chemin
 
 
+def _nom_de_fichier(texte: str) -> str:
+    """« Pharmacie du Centre » -> « Pharmacie_du_Centre » ; tout caractère hors lettres, chiffres, - et _ devient _."""
+    return re.sub(r"[^\w-]+", "_", texte).strip("_") or "sans_nom"
+
+
 @dataclass
 class Etoile:
     """Les tables d'UNE pharmacie utiles aux analyses, dates converties.
@@ -166,7 +173,8 @@ class Etoile:
     @property
     def suffixe(self) -> str:
         """« PH01_Pharmacie_du_Centre » : ajouté au nom de chaque fichier produit pour la pharmacie."""
-        return f"{self.pharmacie}_{self.nom_pharmacie.replace(' ', '_')}" if self.pharmacie else "sans_pharmacie"
+        # Seuls lettres, chiffres, - et _ sont gardés : un nom contenant / ou .. ne peut pas faire écrire ailleurs
+        return f"{self.pharmacie}_{_nom_de_fichier(self.nom_pharmacie)}" if self.pharmacie else "sans_pharmacie"
 
     def historique(self, code_produit: str) -> pd.DataFrame:
         """Toutes les semaines d'un produit, indexées par semaine.
@@ -281,3 +289,15 @@ def ajouter_option_pharmacie(parser, plusieurs: bool = False) -> None:
     else:
         parser.add_argument("--pharmacie", choices=config.PHARMACIES, default=config.PHARMACIE_DEFAUT,
                             help=f"pharmacie analysée (défaut : {config.PHARMACIE_DEFAUT})")
+
+
+def nombre_simulations(texte: str) -> int:
+    """Type argparse de l'option --simulations : un entier entre SIMULATIONS_MIN et SIMULATIONS_MAX."""
+    try:
+        n = int(texte)
+    except ValueError as err:
+        raise argparse.ArgumentTypeError(f"entier attendu : {texte}") from err
+    if not config.SIMULATIONS_MIN <= n <= config.SIMULATIONS_MAX:
+        raise argparse.ArgumentTypeError(
+            f"entre {config.SIMULATIONS_MIN} et {config.SIMULATIONS_MAX} simulations (demandé : {n})")
+    return n

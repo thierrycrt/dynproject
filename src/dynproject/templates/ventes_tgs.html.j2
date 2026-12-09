@@ -108,6 +108,9 @@
 <script>
 const D = {{ donnees | tojson }};
 const NS = "http://www.w3.org/2000/svg";
+// Échappe un texte venu des données avant de l'insérer en HTML (innerHTML) : un libellé contenant
+// < > & " ' s'affiche tel quel au lieu d'être interprété comme du HTML ou du JavaScript.
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const date = s => new Date(s + "T00:00:00");
 const fmtCourt = s => date(s).toLocaleDateString("fr-FR", {day: "2-digit", month: "2-digit", year: "numeric"}).replaceAll("/", "-");
 const fmtLong = s => date(s).toLocaleDateString("fr-FR", {day: "numeric", month: "short", year: "numeric"});
@@ -126,7 +129,7 @@ function el(parent, nom, attrs) {
 // ---------- Sélecteur de période ----------
 const choix = document.getElementById("choix-periode");
 choix.innerHTML = D.periodes.map((p, i) =>
-  `<option value="${i}" ${p.defaut ? "selected" : ""}>${p.libelle} · ${fmtLong(p.debut)} → ${fmtLong(p.fin_jour)}</option>`).join("");
+  `<option value="${i}" ${p.defaut ? "selected" : ""}>${esc(p.libelle)} · ${fmtLong(p.debut)} → ${fmtLong(p.fin_jour)}</option>`).join("");
 choix.addEventListener("change", () => afficher(D.periodes[+choix.value]));
 
 // ---------- Bloc 1 : indicateurs du parc ----------
@@ -182,7 +185,7 @@ function blocTableau(p) {
     const badge = e.rentabilite === null ? "—"
       : `<span class="badge ${e.rentabilite >= 1 ? "b-ok" : "b-ko"}">× ${nb(e.rentabilite, 1)}</span>`;
     return `<tr title="${e.nb_produits} produits · ${e.nb_semaines_produit} semaines-produit · occupation ${e.occupation} % · CA des semaines diffusées ${euros(e.ca_ttc)}">
-      <td class="ecran"><b><span class="pastille" style="background:${D.couleurs[e.id] || D.couleur_autres}"></span>${e.id}</b><span>${e.libelle}</span></td>
+      <td class="ecran"><b><span class="pastille" style="background:${D.couleurs[e.id] || D.couleur_autres}"></span>${esc(e.id)}</b><span>${esc(e.libelle)}</span></td>
       <td class="num">${e.nb_campagnes}</td>
       <td class="num"><div class="gain"><div class="piste"><i style="width:${largeur}%"></i></div><b>${signe(e.gain_moyen, " %")}</b></div></td>
       <td class="num"><b>${signe(e.ca_additionnel, " €")}</b></td>
@@ -248,14 +251,14 @@ function blocMois(p) {
                                 "pointer-events": "none"});
       const lib = date(m.mois + "-01").toLocaleDateString("fr-FR", {month: "long", year: "numeric"});
       const detail = Object.entries(m.valeurs).filter(([, v]) => Math.abs(v) >= 0.5).sort((a, b) => b[1] - a[1])
-        .map(([id, v]) => `<span class="pastille" style="background:${D.couleurs[id] || D.couleur_autres}"></span>${id} ${signe(v, " €")}`);
+        .map(([id, v]) => `<span class="pastille" style="background:${D.couleurs[id] || D.couleur_autres}"></span>${esc(id)} ${signe(v, " €")}`);
       info.innerHTML = `<b>${lib.charAt(0).toUpperCase() + lib.slice(1)}</b>${m.partiel ? " (mois incomplet)" : ""} · ` +
         `CA additionnel ${signe(m.total, " €")}<br>` + (detail.length ? detail.join(" &nbsp; ") : "aucune diffusion");
     });
   });
   document.getElementById("legende").innerHTML = series.map(s =>
     `<span><span class="pastille" style="background:${s === "AUTRES" ? D.couleur_autres : D.couleurs[s]}"></span>` +
-    `${s === "AUTRES" ? "Autres écrans" : s}</span>`).join("");
+    `${s === "AUTRES" ? "Autres écrans" : esc(s)}</span>`).join("");
   document.getElementById("note-mois").textContent = mois.some(m => m.partiel)
     ? "* mois incomplet : la période commence ou se termine en cours de mois." : "";
 }
