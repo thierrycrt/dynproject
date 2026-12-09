@@ -17,12 +17,13 @@ _schema = APIKeyHeader(name=ENTETE, auto_error=False,
 
 
 @lru_cache(maxsize=1)
-def _cles() -> tuple[str, ...]:
+def cles_acceptees() -> tuple[str, ...]:
+    """Les clés acceptées, lues une fois. Lève reglages.ReglageInvalide si la configuration est dangereuse."""
     return tuple(reglages.cles_api())
 
 
 def verifier_cle(cle: str | None = Security(_schema)) -> str:
-    if cle and any(secrets.compare_digest(cle.encode(), c.encode()) for c in _cles()):
+    if cle and any(secrets.compare_digest(cle.encode(), c.encode()) for c in cles_acceptees()):
         return cle
     raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=f"Clé API absente ou invalide (en-tête {ENTETE})",
                         headers={"WWW-Authenticate": "ApiKey"})

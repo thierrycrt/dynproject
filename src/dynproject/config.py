@@ -44,3 +44,7 @@ COUT_SEMAINE_DIFFUSION = 100.0
 HORIZONS_RUPTURE = (15, 30, 60)   # jours
 SEUIL_RUPTURE_PROBABLE = 0.50     # proba >= 50 % -> « probable »
 SEUIL_RUPTURE_SURVEILLER = 0.20   # proba >= 20 % -> « à surveiller »
+# Bornes de l'option --simulations : au-delà, les tableaux de la simulation (simulations x jours)
+# ne tiennent plus en mémoire et le script ferait tomber la machine.
+SIMULATIONS_MIN = 100
+SIMULATIONS_MAX = 20_000

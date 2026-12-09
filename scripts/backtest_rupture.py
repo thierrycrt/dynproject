@@ -29,7 +29,7 @@ except ModuleNotFoundError:
 import pandas as pd
 
 from dynproject import rupture
-from dynproject.chargement import ajouter_option_pharmacie, charger_etoile
+from dynproject.chargement import ajouter_option_pharmacie, charger_etoile, nombre_simulations
 
 DEBUT = "2023-09-04"
 
@@ -62,7 +62,8 @@ def backtest(tout: rupture.Donnees, methode: str, simulations: int) -> pd.DataFr
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--simulations", type=int, default=1000, help="scénarios simulés par produit (défaut : 1000)")
+    p.add_argument("--simulations", type=nombre_simulations, default=1000,
+                   help="scénarios simulés par produit (défaut : 1000)")
     p.add_argument("--methode", choices=rupture.METHODES, help="une seule méthode (défaut : les deux)")
     ajouter_option_pharmacie(p)
     args = p.parse_args()

@@ -25,13 +25,14 @@ except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from dynproject import config, rupture
-from dynproject.chargement import ajouter_option_pharmacie, charger_etoile, ecrire_csv
+from dynproject.chargement import ajouter_option_pharmacie, charger_etoile, ecrire_csv, nombre_simulations
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--date-ref", help="date de calcul (défaut : semaine suivant la dernière semaine connue)")
-    p.add_argument("--simulations", type=int, default=5000, help="scénarios simulés par produit (défaut : 5000)")
+    p.add_argument("--simulations", type=nombre_simulations, default=5000,
+                   help="scénarios simulés par produit (défaut : 5000)")
     p.add_argument("--graine", type=int, default=42, help="graine du tirage aléatoire (défaut : 42)")
     p.add_argument("--methode", choices=rupture.METHODES, default="simple",
                    help="prévision de la demande : simple (défaut) ou ml (modèle de prevision.py)")

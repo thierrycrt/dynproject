@@ -2,6 +2,7 @@
 
 Lancement (depuis la racine du projet, dans le .venv) :
   pip install -e ".[api]"
+  export DYNPROJECT_API_CLES=...   (obligatoire ; ou DYNPROJECT_MODE_DEMO=1 en local, voir reglages.py)
   uvicorn api.main:app --reload --port 8000
 
 Puis : http://localhost:8000/docs (Swagger, pour essayer)   http://localhost:8000/redoc (lecture)
@@ -11,6 +12,7 @@ L'API ne calcule rien elle-même : elle appelle les mêmes fonctions que les pag
 """
 import pathlib
 import sys
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 try:
@@ -28,7 +30,7 @@ from dynproject import config
 
 from . import calculs, lanceur, reglages, services
 from . import schemas as s
-from .securite import ENTETE, verifier_cle
+from .securite import ENTETE, cles_acceptees, verifier_cle
 
 VERSION = "1.0.0"
 PREFIXE = "/api/v1"
@@ -62,7 +64,16 @@ ERREURS = {401: {"model": s.Probleme, "description": "Clé API absente ou invali
            404: {"model": s.Probleme, "description": "Ressource ou résultats introuvables"},
            422: {"model": s.Probleme, "description": "Paramètre invalide"}}
 
+
+
+@asynccontextmanager
+async def _demarrage(_: FastAPI):
+    cles_acceptees()      # sans clé API valable, l'API refuse de démarrer (reglages.ReglageInvalide)
+    yield
+
+
 app = FastAPI(
+    lifespan=_demarrage,
     title="API dynproject", version=VERSION, description=DESCRIPTION, openapi_tags=TAGS,
     # operationId = nom de la fonction Python : les clients générés auront des méthodes lisibles
     # (listerPharmacies, ficheProduit...) au lieu de noms fabriqués à partir de l'URL.
@@ -72,6 +83,20 @@ app.add_middleware(
     CORSMiddleware, allow_origins=reglages.origines_cors(), allow_credentials=False,
     allow_methods=["GET", "POST"], allow_headers=[ENTETE, "Content-Type"], expose_headers=["Location"],
 )
+
+ENTETES_SECURITE = {
+    "X-Content-Type-Options": "nosniff",        # le navigateur respecte le type annoncé (pas de « devinette »)
+    "X-Frame-Options": "DENY",                  # les pages de l'API ne peuvent pas être affichées dans un cadre
+    "Referrer-Policy": "no-referrer",
+}
+
+
+@app.middleware("http")
+async def _entetes_securite(request: Request, call_next):
+    reponse = await call_next(request)
+    for nom, valeur in ENTETES_SECURITE.items():
+        reponse.headers.setdefault(nom, valeur)
+    return reponse
 
 
 # ---------- Erreurs : toujours au format problem details ----------
@@ -270,7 +295,9 @@ def arreter_execution(id_execution: str):
               summary="Télécharger un fichier produit dans out/ (page HTML, CSV, JSON)",
               responses={200: {"description": "Le fichier", "content": {"application/octet-stream": {}}}})
 def telecharger_sortie(chemin: str):
-    return FileResponse(lanceur.fichier_de_sortie(chemin))
+    fichier = lanceur.fichier_de_sortie(chemin)
+    # attachment : le fichier est téléchargé, jamais affiché directement sous l'origine de l'API
+    return FileResponse(fichier, filename=fichier.name, content_disposition_type="attachment")
 
 
 app.include_router(publique)

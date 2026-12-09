@@ -16,7 +16,7 @@ python scripts/build_star.py                     # la base doit exister (une foi
 python scripts/predic_ventes.py --pharmacie PH01 # pour /previsions (facultatif)
 python scripts/risque_rupture.py --pharmacie PH01 # pour /ruptures (facultatif)
 
-export DYNPROJECT_API_CLES="ma-cle-secrete"      # sans elle : clé de démo « demo-dynproject »
+export DYNPROJECT_API_CLES="$(python -c "import secrets; print(secrets.token_urlsafe(32))")"   # obligatoire (16 caractères min.) ; démo locale : DYNPROJECT_MODE_DEMO=1
 uvicorn api.main:app --reload --port 8000
 ```
 
@@ -31,7 +31,9 @@ Variables d'environnement :
 
 | Variable | Rôle | Défaut |
 |---|---|---|
-| `DYNPROJECT_API_CLES` | Clés acceptées, séparées par des virgules | `demo-dynproject` (démo locale uniquement) |
+| `DYNPROJECT_API_CLES` | Clés acceptées, séparées par des virgules (16 caractères min.) | aucune : l'API refuse de démarrer |
+| `DYNPROJECT_MODE_DEMO` | `1` : sans clé définie, accepte la clé publique `demo-dynproject` (poste local uniquement) | désactivé |
+| `DYNPROJECT_API_SIMULATION` | `1` : autorise le lancement des scripts de `simulation/` (ils réécrivent `data/raw`) | désactivé |
 | `DYNPROJECT_API_ORIGINES` | Origines autorisées par CORS | `http://localhost:4200,http://localhost:5500` |
 | `DYNPROJECT_DUREE_MAX_SCRIPT` | Durée maximale d'un script lancé par l'API, en secondes | `3600` |
 

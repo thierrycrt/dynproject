@@ -117,6 +117,9 @@ function el(parent, nom, attrs) {
   parent.appendChild(e);
   return e;
 }
+// Échappe un texte venu des données avant de l'insérer en HTML (innerHTML) : un libellé contenant
+// < > & " ' s'affiche tel quel au lieu d'être interprété comme du HTML ou du JavaScript.
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const date = s => new Date(s + "T00:00:00");
 const fmtJour = s => date(s).toLocaleDateString("fr-FR", {day: "numeric", month: "short", year: "numeric"});
 const fmtCourt = s => date(s).toLocaleDateString("fr-FR", {day: "2-digit", month: "2-digit", year: "2-digit"});
@@ -208,7 +211,7 @@ document.getElementById("kpis").innerHTML = kpis.map(k =>
       if (selection) selection.remove();
       selection = el(svg, "rect", {x: x0 - 4, y: M.haut - 30, width: groupe + 8, height: ph + 30, fill: "none",
                                    stroke: "#1f2430", "stroke-width": 1.2, rx: 6, "pointer-events": "none"});
-      info.innerHTML = `<span class="pastille" style="background:${couleur[p.code]}"></span><b>${p.code} · ${p.libelle}</b> · ` +
+      info.innerHTML = `<span class="pastille" style="background:${couleur[p.code]}"></span><b>${esc(p.code)} · ${esc(p.libelle)}</b> · ` +
         `${pluriel(p.nb_diffusions, "diffusion")}, ${pluriel(p.nb_semaines, "semaine")} sur l'emplacement · ` +
         `${nb(p.vendu)} unités vendues (${euros(p.ca)} TTC) · référence ${nb(p.ref, 1)} · écart corrigé ` +
         `<b class="${classe(p.ecart)}">${pct(p.ecart)}</b><br>rythme habituel hors diffusion ${nb(p.moy_hors, 1)} / sem. · ` +
@@ -219,7 +222,7 @@ document.getElementById("kpis").innerHTML = kpis.map(k =>
   el(svg, "line", {x1: M.gauche, x2: W - M.droite, y1: y(0), y2: y(0), stroke: "#c9ccd3"});
 
   document.getElementById("t-produits").innerHTML = D.produits.map(p => `<tr>
-    <td><span class="pastille" style="background:${couleur[p.code]}"></span>${p.code} · ${p.libelle}</td>
+    <td><span class="pastille" style="background:${couleur[p.code]}"></span>${esc(p.code)} · ${esc(p.libelle)}</td>
     <td class="num">${p.nb_diffusions}</td><td class="num">${p.nb_semaines}</td><td class="num">${nb(p.vendu)}</td>
     <td class="num">${euros(p.ca)}</td><td class="num">${nb(p.ref, 1)}</td>
     <td class="num ${classe(p.ecart)}"><b>${pct(p.ecart)}</b></td><td class="num">${nb(p.moy_hors, 1)}</td>
@@ -240,7 +243,7 @@ document.getElementById("kpis").innerHTML = kpis.map(k =>
   const y = v => M.haut + ph * (1 - v / ax.max);
   grilleY(svg, ax, y, M.gauche, W - M.droite);
   document.getElementById("legende-hebdo").innerHTML =
-    D.produits.map(p => `<span><i class="carre" style="background:${couleur[p.code]}"></i>${p.libelle}</span>`).join("") +
+    D.produits.map(p => `<span><i class="carre" style="background:${couleur[p.code]}"></i>${esc(p.libelle)}</span>`).join("") +
     `<span><i class="tirets"></i>Référence sans écran</span>`;
   const info = document.getElementById("info-hebdo");
   let selection = null, moisPrecedent = null;
@@ -265,7 +268,7 @@ document.getElementById("kpis").innerHTML = kpis.map(k =>
       selection = el(svg, "rect", {x: x - 1.5, y: M.haut, width: largeur + 3, height: ph, fill: "#1f2430",
                                    "fill-opacity": 0.06, "pointer-events": "none"});
       info.innerHTML = `<b>Semaine du ${fmtJour(s.d)}</b> · ` + (s.produits.length
-        ? s.produits.map(p => `<span class="pastille" style="background:${couleur[p.code]}"></span>${p.libelle} : ` +
+        ? s.produits.map(p => `<span class="pastille" style="background:${couleur[p.code]}"></span>${esc(p.libelle)} : ` +
             `${pluriel(p.q, "unité")}${p.rupture ? ' <span style="color:var(--rouge)">(rupture)</span>' : ""}`).join(" · ") +
           (s.ref !== null ? ` · référence ≈ ${nb(s.ref, 1)} (${pct(s.ref > 0 ? Math.round((totaux[i] / s.ref - 1) * 100) : null)})` : "")
         : "emplacement libre (aucun produit diffusé)");
@@ -289,7 +292,7 @@ document.getElementById("kpis").innerHTML = kpis.map(k =>
   }
   corps.innerHTML = D.diffusions.map(d => `<tr>
     <td>${fmtCourt(d.debut)} → ${fmtCourt(d.fin)}<br><span class="sous-titre">${d.nb_sem} sem.</span></td>
-    <td><span class="pastille" style="background:${couleur[d.code]}"></span>${d.code} · ${d.libelle}<br><span class="sous-titre">${d.campagne}</span></td>
+    <td><span class="pastille" style="background:${couleur[d.code]}"></span>${esc(d.code)} · ${esc(d.libelle)}<br><span class="sous-titre">${esc(d.campagne)}</span></td>
     <td class="num">${nb(d.vendu)}</td><td class="num">${nb(d.ref, 1)}</td>
     <td class="num ${classe(d.ecart)}"><b>${pct(d.ecart)}</b></td>
     <td>${[d.promo ? '<span class="badge b-promo">promo</span>' : "",
@@ -317,7 +320,7 @@ document.getElementById("kpis").innerHTML = kpis.map(k =>
              `(${nb(K.ventes_perdues)} ventes perdues). Elles sont exclues de l'écart corrigé. Vérifier le stock avant de programmer l'écran.`);
   const contre = D.produits.filter(p => p.ecart_brut !== null && p.ecart !== null && Math.sign(p.ecart_brut) !== Math.sign(p.ecart));
   if (contre.length)
-    pts.push(`<b>Saisonnalité :</b> pour ${contre.map(p => p.libelle).join(", ")}, l'écart brut et l'écart corrigé sont de signes opposés. ` +
+    pts.push(`<b>Saisonnalité :</b> pour ${contre.map(p => esc(p.libelle)).join(", ")}, l'écart brut et l'écart corrigé sont de signes opposés. ` +
              "Le produit a été diffusé hors de sa saison forte (ou en pleine saison) : seul l'écart corrigé tient compte de la période.");
   pts.push(`<b>Écart brut vs écart corrigé :</b> l'écart brut (${pct(K["ecart_brut_%"])}) compare chaque produit à son rythme ` +
            `moyen hors diffusion sur l'année. L'écart corrigé (${pct(K["ecart_reference_%"])}) le compare à la même période ` +

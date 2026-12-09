@@ -7,7 +7,7 @@ name = "dynproject"
 version = "2.1.0"
 description = "Dynamics : ventes de parapharmacie, stocks et effet des diffusions sur écrans en magasin"
 requires-python = ">=3.10"
-dependencies = ["pandas>=2.2", "numpy>=1.26", "scikit-learn>=1.5", "jinja2>=3.1"]
+dependencies = ["pandas>=2.2", "numpy>=1.26", "scikit-learn>=1.5", "jinja2>=3.1.6"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27"]
