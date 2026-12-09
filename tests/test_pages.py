@@ -38,6 +38,20 @@ def test_variable_manquante_leve_une_erreur(modele):
         pages.ENV.get_template(modele).render()
 
 
+
+@pytest.mark.parametrize("modele", MODELES)
+def test_textes_des_donnees_echappes_avant_innerhtml(modele):
+    """Les textes venus des données (libellés, campagnes, emplacements) passent par esc() avant innerHTML.
+
+    Sans cela, un libellé comme <img src=x onerror=...> dans un CSV exécuterait du JavaScript à l'ouverture de la page.
+    """
+    source = (pages.DOSSIER_TEMPLATES / modele).read_text(encoding="utf-8")
+    assert "const esc = " in source
+    for champ in ("libelle", "campagne", "emplacement"):
+        for objet in ("p", "d", "e"):
+            assert f"${{{objet}.{champ}}}" not in source, f"{objet}.{champ} inséré sans esc() dans {modele}"
+
+
 # ---------- Tuile « Couverture produits à risque » ----------
 def _selection():
     import pandas as pd
