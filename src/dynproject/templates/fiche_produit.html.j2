@@ -117,6 +117,9 @@ function el(parent, nom, attrs) {
   parent.appendChild(e);
   return e;
 }
+// Échappe un texte venu des données avant de l'insérer en HTML (innerHTML) : un libellé contenant
+// < > & " ' s'affiche tel quel au lieu d'être interprété comme du HTML ou du JavaScript.
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const date = s => new Date(s + "T00:00:00");
 const fmtJour = s => date(s).toLocaleDateString("fr-FR", {day: "numeric", month: "short", year: "numeric"});
 const fmtCourt = s => date(s).toLocaleDateString("fr-FR", {day: "2-digit", month: "2-digit", year: "2-digit"});
@@ -292,7 +295,7 @@ document.getElementById("kpis").innerHTML = kpis.map(k =>
     ].join("");
     return `<tr>
       <td>${fmtCourt(d.debut)} → ${fmtCourt(d.fin)}<br><span class="sous-titre">${d.nb_sem} sem.</span></td>
-      <td>${d.emplacement}<br><span class="sous-titre">${d.campagne}</span></td>
+      <td>${esc(d.emplacement)}<br><span class="sous-titre">${esc(d.campagne)}</span></td>
       <td class="num">${nb(d.vendu)}</td>
       <td class="num">${nb(d.ref, 1)}</td>
       <td class="num ${classe(d.ecart)}"><b>${pct(d.ecart)}</b></td>
