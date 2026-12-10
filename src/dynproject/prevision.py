@@ -135,6 +135,30 @@ def mesures(y: pd.Series, p: pd.Series) -> dict:
             "biais_%": float(e.sum() / y.sum() * 100)}
 
 
+def mesures_detaillees(y: pd.Series, p) -> dict:
+    """Mesures enregistrées dans MLflow (noms en minuscules, sans %) :
+
+    mae         : erreur absolue moyenne, en unités par produit et par semaine ;
+    rmse        : racine de l'erreur quadratique moyenne (pénalise davantage les grosses erreurs que mae) ;
+    mape        : erreur absolue moyenne en % de la demande réelle, calculée sur les seules semaines où la
+                  demande est > 0 (une demande nulle donnerait une division par zéro) ;
+    pire_erreur : la plus grosse erreur absolue observée, en unités ;
+    wape, biais : comme dans mesures() (en %).
+    """
+    y = pd.Series(y, dtype=float).reset_index(drop=True)
+    p = pd.Series(p, dtype=float).reset_index(drop=True)
+    ok = y.notna() & p.notna()
+    y, p = y[ok], p[ok]
+    e = p - y
+    positifs = y > 0
+    return {"mae": float(e.abs().mean()),
+            "rmse": float(np.sqrt((e ** 2).mean())),
+            "mape": float((e[positifs].abs() / y[positifs]).mean() * 100) if positifs.any() else float("nan"),
+            "pire_erreur": float(e.abs().max()),
+            "wape": float(e.abs().sum() / y.sum() * 100) if y.sum() else float("nan"),
+            "biais": float(e.sum() / y.sum() * 100) if y.sum() else float("nan")}
+
+
 def evaluer(test: pd.DataFrame, previsions: dict) -> pd.DataFrame:
     """Une ligne par (méthode, horizon) + une ligne « tous horizons »."""
     lignes = []

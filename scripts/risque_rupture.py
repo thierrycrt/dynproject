@@ -66,6 +66,8 @@ def main() -> None:
         s.tags(date_calcul=tuiles.get("date_calcul"))
         s.mesures({**tuiles, "produits_evalues": len(res)})
         s.mesures({f"proba_moyenne_{h}j": res[f"proba_rupture_{h}j"].mean() for h in rupture.HORIZONS})
+        if args.methode == "ml":       # erreur du modèle de demande sur ses semaines de validation + durée du fit
+            s.mesures(rupture.VALIDATION_ML)
         s.fichier(chemin_csv, "rupture")
         s.fichier(chemin_json, "rupture")
 

@@ -14,6 +14,7 @@ Usage :
 """
 import argparse
 import sys
+import time
 from pathlib import Path
 
 try:
@@ -86,10 +87,12 @@ def prevoir(args, s: suivi.Suivi) -> None:
     print("que XGBoost). Des centaines de petits arbres de décision sont ajoutés un par un, chacun corrigeant")
     print("les erreurs des précédents. Perte « poisson » : adaptée à des comptages d'unités vendues.")
     m = prevision.modele()
+    debut_fit = time.perf_counter()
     m.fit(prevision.matrice(app), app["cible"])
-    print(f"Entraîné : {m.n_iter_} arbres.")
+    duree_fit = time.perf_counter() - debut_fit
+    print(f"Entraîné : {m.n_iter_} arbres en {duree_fit:.1f} s.")
     s.parametres({f"modele.{k}": v for k, v in m.get_params().items()}, modele=type(m).__name__)
-    s.mesures({"arbres_apprentissage": m.n_iter_})
+    s.mesures({"arbres_apprentissage": m.n_iter_, "duree_fit_s": duree_fit})
 
     # ------------------------------------------------------------------------------------------------
     etape(5, "Comparer aux méthodes simples sur la période de test")
@@ -109,10 +112,15 @@ def prevoir(args, s: suivi.Suivi) -> None:
     meilleure_ref = tableau.drop(index="modèle")["tous"].min()
     gain = (1 - tableau.loc["modèle", "tous"] / meilleure_ref) * 100
     biais = evaluation.query("methode == 'modèle' and horizon == 'tous'")["biais_%"].iat[0]
-    for _, r in evaluation.iterrows():                       # ex. modèle/h1/WAPE_pct, naïf.../tous/MAE
-        h = r["horizon"] if r["horizon"] == "tous" else f"h{r['horizon']}"
-        s.mesures({c: r[c] for c in ("MAE", "WAPE_%", "biais_%")}, prefixe=f"{r['methode']}/{h}/")
-    s.mesures({"gain_vs_meilleure_reference_%": gain, "WAPE_%": tableau.loc["modèle", "tous"], "biais_%": biais})
+    # Suivi MLflow : mae, rmse, mape, pire_erreur, wape, biais (prevision.mesures_detaillees)
+    #   au premier niveau  -> le modèle, sur toute la période de test (tous horizons)
+    #   modèle/h1/mae ...  -> chaque méthode, par horizon et tous horizons (tous/)
+    for nom, p in previsions_test.items():
+        for h, idx in list(test.groupby("horizon").groups.items()) + [("tous", test.index)]:
+            s.mesures(prevision.mesures_detaillees(test.loc[idx, "cible"], p.loc[idx]),
+                      prefixe=f"{nom}/{h if h == 'tous' else f'h{h}'}/")
+    s.mesures(prevision.mesures_detaillees(test["cible"], previsions_test["modèle"]))
+    s.mesures({"gain_vs_meilleure_reference_%": gain})
     print(f"\nLe modèle réduit l'erreur de {gain:.0f} % par rapport à la meilleure méthode simple "
           f"(biais {biais:+.1f} %).")
 
@@ -122,8 +130,9 @@ def prevoir(args, s: suivi.Suivi) -> None:
                .round(1).sort_values("WAPE_%"))
     print("\nErreur du modèle par catégorie (tous horizons) :")
     print(par_cat.to_string())
-    for cat, r in par_cat.iterrows():
-        s.mesures(r.to_dict(), prefixe=f"categorie/{cat}/")
+    for cat, g in test.groupby("categorie", observed=True):
+        s.mesures(prevision.mesures_detaillees(g["cible"], previsions_test["modèle"].loc[g.index]),
+                  prefixe=f"categorie/{cat}/")
 
     # ------------------------------------------------------------------------------------------------
     if not args.rapide:
@@ -147,7 +156,9 @@ def prevoir(args, s: suivi.Suivi) -> None:
     print("On ré-entraîne sur TOUT l'historique connu (y compris les semaines de test), puis on part de la")
     print("dernière semaine des données. Hypothèse : aucune promo n'est prévue (elle n'est pas dans les données).")
     connues = x[x["cible"].notna()]
+    debut_fit = time.perf_counter()
     m_final = prevision.modele().fit(prevision.matrice(connues), connues["cible"])
+    s.mesures({"duree_fit_s": time.perf_counter() - debut_fit}, prefixe="final/")
     futur = prevision.lignes_futures(x)
     futur["prevision"] = m_final.predict(prevision.matrice(futur))
     resultat = (futur.merge(etoile.produits[["code_produit", "libelle"]], on="code_produit")

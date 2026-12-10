@@ -39,3 +39,11 @@ def test_decoupage_temporel_sans_chevauchement():
     debut = pd.Timestamp("2024-01-01") + 100 * SEMAINE
     app, test = prevision.decouper(x, debut)
     assert app["semaine_cible"].max() < debut <= test["semaine_cible"].min()
+
+
+def test_mesures_detaillees():
+    m = prevision.mesures_detaillees(pd.Series([0, 2, 4, 10]), [1, 2, 2, 13])
+    assert m["mae"] == 1.5                                   # (1 + 0 + 2 + 3) / 4
+    assert round(m["rmse"], 4) == round((14 / 4) ** 0.5, 4)  # (1 + 0 + 4 + 9) / 4
+    assert round(m["mape"], 4) == round((0 + 50 + 30) / 3, 4)   # la semaine à 0 vente est exclue
+    assert m["pire_erreur"] == 3

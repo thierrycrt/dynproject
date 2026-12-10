@@ -42,14 +42,20 @@ def auc(y, p) -> float:
     return (rangs[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0)
 
 
-def backtest(tout: rupture.Donnees, methode: str, simulations: int) -> pd.DataFrame:
-    """1 ligne par (date, produit, horizon) : probabilité prédite et rupture observée (0/1)."""
+def backtest(tout: rupture.Donnees, methode: str, simulations: int, s: suivi.Suivi | None = None) -> pd.DataFrame:
+    """1 ligne par (date, produit, horizon) : probabilité prédite et rupture observée (0/1).
+
+    Méthode ml : l'erreur du modèle de demande (mae, rmse, mape, pire_erreur, duree_fit_s) est enregistrée
+    dans MLflow à chaque date testée (étape 0, 1, 2...) : une courbe par mesure.
+    """
     ventes = tout.ventes
     dates = pd.date_range(DEBUT, ventes["semaine"].max() - pd.Timedelta(days=60), freq="13W-MON")
     lignes = []
     for i, d in enumerate(dates):
         res, _ = rupture.calculer_risques(tout.avant(d), d, simulations, graine=i + 1, sans_commande=False,
                                           methode=methode)
+        if methode == "ml" and s is not None:
+            s.mesures(rupture.VALIDATION_ML, etape=i)
         futur = ventes[ventes["semaine"] >= d]
         for _, r in res.iterrows():
             f = futur[futur["code_produit"] == r["code_produit"]]
@@ -73,8 +79,8 @@ def main() -> None:
         etoile = charger_etoile(args.pharmacie)
         print(f"Pharmacie : {etoile.libelle}")
         tout = rupture.charger_donnees(etoile)
-        res = pd.concat([backtest(tout, m, args.simulations) for m in ([args.methode] if args.methode
-                                                                       else rupture.METHODES)])
+        res = pd.concat([backtest(tout, m, args.simulations, s) for m in ([args.methode] if args.methode
+                                                                          else rupture.METHODES)])
         res["tranche"] = pd.cut(res["p"], [-0.01, 0.05, 0.2, 0.5, 0.8, 1.0])
         calibration = (res.groupby(["methode", "horizon_j", "tranche"], observed=True)
                        .agg(n=("observe", "size"), p_moy=("p", "mean"), taux_reel=("observe", "mean")).round(3))

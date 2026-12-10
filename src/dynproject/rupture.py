@@ -25,6 +25,7 @@ ils sont exclus du calcul et seulement comptés dans « ruptures_actuelles ».
 
 Usage : donnees = charger_donnees(charger_etoile()) ; resultats, tuiles = calculer_risques(donnees)
 """
+import time
 from dataclasses import dataclass
 
 import numpy as np
@@ -42,6 +43,9 @@ RETARD_MAX_J = 35                # au-delà, une commande non reçue est consid�
 JOURS_SIMULES = max(HORIZONS) + 28   # + 4 semaines : la règle de commande regarde la demande à venir
 SEMAINES_PREVUES = -(-JOURS_SIMULES // 7)   # 13 semaines (arrondi au-dessus)
 METHODES = ("simple", "ml")
+# Méthode ml : mesures du dernier apprentissage (prevision.mesures_detaillees sur les semaines de validation
+# + duree_fit_s), lues par les scripts pour le suivi MLflow. Vide tant que demande_ml n'a pas tourné.
+VALIDATION_ML: dict = {}
 FOURNISSEUR_INCONNU = {"taux_perte": 0.0, "retards": np.array([0])}
 
 
@@ -143,10 +147,16 @@ def demande_ml(d: Donnees, date_ref: pd.Timestamp) -> dict:
     if app.empty or valid.empty:
         raise ValueError("historique trop court pour la méthode ml (il faut environ 2 ans de données) : "
                          "utilisez methode='simple'")
+    debut_fit = time.perf_counter()
     m = prevision.modele().fit(prevision.matrice(app), app["cible"])
+    duree_fit = time.perf_counter() - debut_fit
 
-    erreur = valid["cible"] - m.predict(prevision.matrice(valid))
+    p_valid = m.predict(prevision.matrice(valid))
+    erreur = valid["cible"] - p_valid
     sigma = erreur.groupby(valid["code_produit"]).std()
+    VALIDATION_ML.clear()
+    VALIDATION_ML.update(prevision.mesures_detaillees(valid["cible"], p_valid), duree_fit_s=duree_fit,
+                         arbres=m.n_iter_, lignes_apprentissage=len(app), lignes_validation=len(valid))
 
     futur = prevision.lignes_futures(x)
     futur = futur.assign(prev=np.clip(m.predict(prevision.matrice(futur)), 0, None))
